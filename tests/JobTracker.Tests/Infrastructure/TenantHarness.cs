@@ -25,6 +25,8 @@ public sealed class TenantHarness : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddJobTrackerData(connectionString);
+        services.AddDataProtection();
+        services.AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<ApplicationDbContext>();
         services.AddScoped<TestCurrentUser>();
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<TestCurrentUser>());
         services.AddJobTrackerApplications();

@@ -6,7 +6,11 @@
 <section class="card">
     <div class="title-row">
         <h1>Applications</h1>
-        <a class="btn btn-primary" href="/Applications/Create">Add application</a>
+        <div class="actions">
+            <a class="btn btn-primary" href="/Applications/Create">Add application</a>
+            <a class="btn" href="/Applications/Import">Import CSV</a>
+            <a class="btn" href="/Applications?handler=Export">Export CSV</a>
+        </div>
     </div>
     <partial name="_StatusMessage" model="Model.StatusMessage" />
 

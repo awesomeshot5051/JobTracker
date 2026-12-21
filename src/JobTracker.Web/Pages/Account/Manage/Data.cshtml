@@ -1,0 +1,24 @@
+@page
+@model JobTracker.Web.Pages.Account.Manage.DataModel
+@{
+    ViewData["Title"] = "Your data";
+}
+<section class="card">
+    <h1>Your data</h1>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+    <p>Your job search is private to you. Download a copy of everything stored for your account, or delete the account and all of it.</p>
+
+    <h2>Download</h2>
+    <p>A ZIP file with your applications, contacts, and timeline as CSV files (the applications file can be imported again),
+       plus a summary of your account and custom fields. It never includes passwords, keys, or recovery codes.</p>
+    <p><a class="btn btn-primary" href="/Account/Manage/Data?handler=Download">Download my data</a></p>
+
+    <h2>Backups and retention</h2>
+    <p>Deleting your account removes your data from the live database at once. Backups kept by whoever runs this site
+       may hold older copies until they rotate out. Ask the site owner how long that is.</p>
+
+    <h2>Delete account</h2>
+    <p>This permanently deletes your account, every application, contact, and note, your passkeys, and your linked sign-ins.</p>
+    <p><a class="btn" href="/Account/Manage/DeleteAccount">Delete my account</a></p>
+    <p><a href="/Account/Manage">Back to security</a></p>
+</section>

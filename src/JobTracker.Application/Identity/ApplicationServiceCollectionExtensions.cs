@@ -1,4 +1,7 @@
 using JobTracker.Application.Applications;
+using JobTracker.Application.CustomFields;
+using JobTracker.Application.Dashboard;
+using JobTracker.Application.DataExport;
 using JobTracker.Application.Email;
 using JobTracker.Application.Options;
 using JobTracker.Application.Security;
@@ -141,6 +144,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<JobApplicationService>();
         services.AddScoped<ContactService>();
         services.AddScoped<InteractionService>();
+        services.AddScoped<CustomFieldService>();
+        services.AddScoped<DashboardService>();
+        services.AddScoped<DataExportService>();
         return services;
     }
 

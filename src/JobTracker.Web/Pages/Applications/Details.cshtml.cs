@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using JobTracker.Application.Applications;
+using JobTracker.Application.CustomFields;
 using JobTracker.Data.Domain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -9,8 +10,12 @@ namespace JobTracker.Web.Pages.Applications;
 public class DetailsModel(
     JobApplicationService applications,
     ContactService contacts,
-    InteractionService interactions) : PageModel
+    InteractionService interactions,
+    CustomFieldService customFields) : PageModel
 {
+    /// <summary>The custom fields that have a value on this application, ready to show.</summary>
+    public IReadOnlyList<(string Name, string Value)> CustomValues { get; private set; } = [];
+
     [BindProperty(SupportsGet = true)]
     public Guid Id { get; set; }
 
@@ -28,7 +33,23 @@ public class DetailsModel(
     public async Task<IActionResult> OnGetAsync()
     {
         Application = await applications.GetAsync(Id);
-        return Application is null ? NotFound() : Page();
+        if (Application is null)
+        {
+            return NotFound();
+        }
+
+        await LoadCustomValuesAsync();
+        return Page();
+    }
+
+    private async Task LoadCustomValuesAsync()
+    {
+        var values = CustomFieldValues.Parse(Application!.CustomFieldsJson);
+        var definitions = await customFields.ListAsync();
+        CustomValues = definitions
+            .Where(d => values.ContainsKey(d.Id))
+            .Select(d => (d.Name, CustomFieldValues.Display(d, values[d.Id])))
+            .ToList();
     }
 
     public async Task<IActionResult> OnPostStatusAsync(Guid id, ApplicationStatus status)
@@ -116,7 +137,13 @@ public class DetailsModel(
     {
         Id = id;
         Application = await applications.GetAsync(id);
-        return Application is null ? NotFound() : Page();
+        if (Application is null)
+        {
+            return NotFound();
+        }
+
+        await LoadCustomValuesAsync();
+        return Page();
     }
 
     /// <summary>The form posts a local date and time plus the browser's UTC offset, which this turns into an exact UTC moment.</summary>

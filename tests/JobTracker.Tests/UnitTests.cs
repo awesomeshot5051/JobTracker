@@ -15,7 +15,7 @@ public sealed class UnitTests
     public async Task Email_html_encodes_links_and_text()
     {
         var transport = new CapturingEmailTransport();
-        var sender = new AppEmailSender(transport);
+        var sender = new AppEmailSender(transport, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppEmailSender>.Instance);
 
         await sender.SendConfirmationLinkAsync(new ApplicationUser(), "a@example.test", "https://x.test/c?a=1&b=<script>");
 

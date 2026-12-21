@@ -1,6 +1,7 @@
 using System.Net;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 
 namespace JobTracker.Application.Email;
 
@@ -8,7 +9,7 @@ namespace JobTracker.Application.Email;
 /// Renders the account emails (confirmation, password reset, duplicate sign-up notice) and hands them
 /// to an <see cref="IEmailTransport"/>. All dynamic values are HTML-encoded in the HTML body.
 /// </summary>
-public sealed class AppEmailSender(IEmailTransport transport) : IEmailSender<ApplicationUser>
+public sealed partial class AppEmailSender(IEmailTransport transport, ILogger<AppEmailSender> logger) : IEmailSender<ApplicationUser>
 {
     public Task SendConfirmationLinkAsync(ApplicationUser user, string email, string confirmationLink) =>
         Send(email,
@@ -48,13 +49,37 @@ public sealed class AppEmailSender(IEmailTransport transport) : IEmailSender<App
             "If this was not you, no action is needed.");
 
     /// <summary>Tells the account owner that a sign-in factor was added or changed, so a takeover cannot go unnoticed.</summary>
-    public Task SendSecurityNoticeAsync(string email, string change) =>
+    public async Task SendSecurityNoticeAsync(string email, string change)
+    {
+        // A courtesy notice must never break the action it describes (the change has already happened).
+        try
+        {
+            await Send(email,
+                "Security change on your JobTracker account",
+                $"A change was made to your account: {change}",
+                null,
+                null,
+                "If this was you, no action is needed. If it was not, reset your password right away and review your security settings.");
+        }
+#pragma warning disable CA1031
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogNoticeFailed(logger, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A security notice email could not be sent")]
+    private static partial void LogNoticeFailed(ILogger logger, Exception exception);
+
+    /// <summary>The emailed confirmation step for deleting an account that has no password to re-enter.</summary>
+    public Task SendAccountDeletionLinkAsync(string email, string deletionLink) =>
         Send(email,
-            "Security change on your JobTracker account",
-            $"A change was made to your account: {change}",
-            null,
-            null,
-            "If this was you, no action is needed. If it was not, reset your password right away and review your security settings.");
+            "Confirm deleting your JobTracker account",
+            "Someone asked to permanently delete your JobTracker account and all of its data.",
+            "Continue deleting my account",
+            deletionLink,
+            "If this was not you, do not open the link. Your account is safe and nothing was deleted.");
 
     private Task Send(string to, string subject, string intro, string? buttonText, string? link, string footer)
     {

@@ -1,0 +1,112 @@
+@page
+@model JobTracker.Web.Pages.DashboardModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var data = Model.Data!;
+}
+<section class="card">
+    <div class="title-row">
+        <h1>Dashboard</h1>
+        <a class="btn btn-primary" href="/Applications/Create">Add application</a>
+    </div>
+
+    @if (data.Total == 0)
+    {
+        <p>Nothing tracked yet. <a href="/Applications/Create">Add your first application</a> or <a href="/Applications/Import">import a CSV file</a>.</p>
+    }
+    else
+    {
+        <p class="muted">@data.Total tracked, @data.Active still open.</p>
+    }
+
+    <ul class="stat-grid" aria-label="Applications by status">
+        @foreach (var (status, count) in data.StatusCounts)
+        {
+            <li>
+                <a class="stat" href="/Applications?status=@status">
+                    <span class="stat-number">@count</span>
+                    <span class="stat-label">@Labels.Of(status)</span>
+                </a>
+            </li>
+        }
+    </ul>
+</section>
+
+<section class="card section-gap">
+    <h2>Needs a follow-up</h2>
+    @if (data.FollowUpsDue.Count == 0)
+    {
+        <p class="muted">Nothing is due. Nice.</p>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var a in data.FollowUpsDue)
+            {
+                <li class="list-row">
+                    <a href="/Applications/Details?id=@a.Id">@a.Company</a>
+                    <span>@a.JobTitle</span>
+                    <span class="@Labels.BadgeClass(a.Status)">@Labels.Of(a.Status)</span>
+                    <span class="field-error">Due @a.FollowUpDate?.ToString("yyyy-MM-dd")</span>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (data.FollowUpsSoon.Count > 0)
+    {
+        <h3>Coming up this week</h3>
+        <ul class="list">
+            @foreach (var a in data.FollowUpsSoon)
+            {
+                <li class="list-row">
+                    <a href="/Applications/Details?id=@a.Id">@a.Company</a>
+                    <span>@a.JobTitle</span>
+                    <span class="muted">@a.FollowUpDate?.ToString("yyyy-MM-dd")</span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+<section class="card section-gap">
+    <h2>Recent activity</h2>
+    @if (data.RecentInteractions.Count == 0 && data.RecentApplications.Count == 0)
+    {
+        <p class="muted">No activity yet.</p>
+    }
+    else
+    {
+        @if (data.RecentInteractions.Count > 0)
+        {
+            <h3>Timeline</h3>
+            <ul class="list">
+                @foreach (var i in data.RecentInteractions)
+                {
+                    <li class="list-row">
+                        <span class="badge">@Labels.Of(i.Type)</span>
+                        <a href="/Applications/Details?id=@i.ApplicationId">@i.Company</a>
+                        <time datetime="@i.OccurredAt.UtcDateTime.ToString("O")" data-local-time>@i.OccurredAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                        <span class="notes">@i.Summary</span>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (data.RecentApplications.Count > 0)
+        {
+            <h3>Recently updated</h3>
+            <ul class="list">
+                @foreach (var a in data.RecentApplications)
+                {
+                    <li class="list-row">
+                        <a href="/Applications/Details?id=@a.Id">@a.Company</a>
+                        <span>@a.JobTitle</span>
+                        <span class="@Labels.BadgeClass(a.Status)">@Labels.Of(a.Status)</span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>
+<script src="~/js/localtime.js" asp-append-version="true"></script>

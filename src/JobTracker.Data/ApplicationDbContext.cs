@@ -28,6 +28,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<Interaction> Interactions => Set<Interaction>();
 
+    public DbSet<CustomFieldDefinition> CustomFieldDefinitions => Set<CustomFieldDefinition>();
+
     /// <summary>Read by the global query filters. EF evaluates it per context instance, so each request sees only its own user.</summary>
     private string? CurrentUserId => currentUser?.UserId;
 
@@ -127,6 +129,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             // The MySQL driver hands back DATE columns as DateTime, which it cannot cast to DateOnly, so convert.
             b.Property(a => a.DateApplied).HasColumnType("date").HasConversion(new DateOnlyConverter());
             b.Property(a => a.FollowUpDate).HasColumnType("date").HasConversion(new DateOnlyConverter());
+            b.Property(a => a.CustomFieldsJson).HasColumnType("json");
             b.Property(a => a.Notes).HasColumnType("text");
             // Stored as TEXT (off-row) so the table stays well under the 64 KB row limit. The 10000 character cap is enforced by validation.
             b.Property(a => a.CreatedAt).HasPrecision(6);
@@ -148,6 +151,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             b.HasIndex(a => new { a.UserId, a.DateApplied });
             b.HasIndex(a => new { a.UserId, a.FollowUpDate });
             b.HasQueryFilter(a => a.UserId == CurrentUserId);
+        });
+
+        builder.Entity<CustomFieldDefinition>(b =>
+        {
+            b.ToTable("CustomFieldDefinitions");
+            b.HasKey(d => d.Id);
+            b.Property(d => d.UserId).HasMaxLength(255).IsRequired();
+            b.Property(d => d.Name).HasMaxLength(60).IsRequired();
+            b.Property(d => d.Type).HasConversion<string>().HasMaxLength(20);
+            b.Property(d => d.OptionsJson).HasColumnType("text");
+            b.Property(d => d.CreatedAt).HasPrecision(6);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(d => new { d.UserId, d.Name }).IsUnique();
+            b.HasQueryFilter(d => d.UserId == CurrentUserId);
         });
 
         builder.Entity<Contact>(b =>

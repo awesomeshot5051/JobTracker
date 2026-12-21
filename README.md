@@ -11,7 +11,8 @@ app with recovery codes, or passkeys), sign in with Google, Microsoft, LinkedIn,
 browser security headers, rate limiting, themed layout, health checks.
 The tracker: add, edit, search, filter, sort, and page through job applications, change status quickly, keep
 contacts and a timeline per application. Every user's data is isolated (see [docs/tenant-isolation.md](docs/tenant-isolation.md)).
-Coming later: dashboard, CSV import and export, custom fields, account deletion.
+Also: a dashboard (status counts, follow-ups that are due, recent activity), CSV import and export, your own custom
+fields, "download my data", and account deletion. See [docs/data-and-privacy.md](docs/data-and-privacy.md).
 
 Security notes: [docs/security.md](docs/security.md). Provider and passkey setup: [docs/providers.md](docs/providers.md).
 

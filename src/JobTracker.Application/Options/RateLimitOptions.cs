@@ -14,6 +14,10 @@ public sealed class RateLimitOptions
     [Range(1, 86400)]
     public int AuthWindowSeconds { get; set; } = 60;
 
+    /// <summary>CSV uploads (a heavier action than a sign in, but still capped), per client IP per window.</summary>
+    [Range(1, 10000)]
+    public int ImportPermitLimit { get; set; } = 30;
+
     /// <summary>All requests, per client IP per window. A broad ceiling against floods.</summary>
     [Range(1, 100000)]
     public int GlobalPermitLimit { get; set; } = 300;

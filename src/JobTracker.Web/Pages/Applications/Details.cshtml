@@ -60,6 +60,16 @@
         </div>
     </dl>
 
+    @if (Model.CustomValues.Count > 0)
+    {
+        <dl class="facts">
+            @foreach (var (name, value) in Model.CustomValues)
+            {
+                <div><dt>@name</dt><dd>@value</dd></div>
+            }
+        </dl>
+    }
+
     @if (!string.IsNullOrEmpty(a.Notes))
     {
         <h2>Notes</h2>

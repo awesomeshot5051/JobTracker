@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using JobTracker.Application.CustomFields;
 using JobTracker.Data;
 using JobTracker.Data.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -70,12 +71,52 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
     {
         InputValidation.EnsureValid(input);
         var now = clock.GetUtcNow();
+        var definitions = await LoadDefinitionsAsync(cancellationToken);
         var application = new JobApplication { UserId = UserId, CreatedAt = now, UpdatedAt = now, StatusChangedAt = now };
-        Apply(application, input);
+        Apply(application, input, definitions);
         EnsureAppliedDate(application, now);
         db.JobApplications.Add(application);
         await db.SaveChangesAsync(cancellationToken);
         return application;
+    }
+
+    /// <summary>
+    /// Imports many applications at once, all or nothing. Rows are checked first, so one bad row saves nothing.
+    /// </summary>
+    public async Task<int> ImportAsync(IReadOnlyList<JobApplicationInput> inputs, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (inputs.Count > ApplicationCsv.MaxRows)
+        {
+            throw new System.ComponentModel.DataAnnotations.ValidationException($"At most {ApplicationCsv.MaxRows} applications can be imported at once.");
+        }
+
+        var definitions = await LoadDefinitionsAsync(cancellationToken);
+        var userId = UserId;
+        var now = clock.GetUtcNow();
+        var created = new List<JobApplication>(inputs.Count);
+        foreach (var input in inputs)
+        {
+            InputValidation.EnsureValid(input);
+            var application = new JobApplication { UserId = userId, CreatedAt = now, UpdatedAt = now, StatusChangedAt = now };
+            Apply(application, input, definitions);
+            EnsureAppliedDate(application, now);
+            created.Add(application);
+        }
+
+        db.JobApplications.AddRange(created);
+        await db.SaveChangesAsync(cancellationToken);
+        return created.Count;
+    }
+
+    /// <summary>Every application of the signed-in user, oldest first. For exports.</summary>
+    public async Task<IReadOnlyList<JobApplication>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = UserId;
+        return await db.JobApplications.AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<bool> UpdateAsync(Guid id, JobApplicationInput input, CancellationToken cancellationToken = default)
@@ -88,7 +129,7 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
         }
 
         var statusChanged = application.Status != input.Status;
-        Apply(application, input);
+        Apply(application, input, await LoadDefinitionsAsync(cancellationToken));
         var now = clock.GetUtcNow();
         EnsureAppliedDate(application, now);
         application.UpdatedAt = now;
@@ -155,7 +196,13 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
         return db.JobApplications.SingleOrDefaultAsync(a => a.Id == id && a.UserId == userId, cancellationToken);
     }
 
-    private static void Apply(JobApplication target, JobApplicationInput input)
+    private async Task<List<CustomFieldDefinition>> LoadDefinitionsAsync(CancellationToken cancellationToken)
+    {
+        var userId = UserId;
+        return await db.CustomFieldDefinitions.AsNoTracking().Where(d => d.UserId == userId).ToListAsync(cancellationToken);
+    }
+
+    private static void Apply(JobApplication target, JobApplicationInput input, IReadOnlyCollection<CustomFieldDefinition> definitions)
     {
         if (!Enum.IsDefined(input.Status) || !Enum.IsDefined(input.EmploymentType) || !Enum.IsDefined(input.WorkArrangement)
             || (input.PayPeriod is { } period && !Enum.IsDefined(period)))
@@ -178,6 +225,19 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
         target.DateApplied = input.DateApplied;
         target.FollowUpDate = input.FollowUpDate;
         target.Notes = InputValidation.Clean(input.Notes);
+        // Fields the form did not mention keep their stored values. A field is cleared by submitting it blank.
+        var existing = CustomFieldValues.Parse(target.CustomFieldsJson);
+        var submitted = CustomFieldValues.Normalize(definitions, input.CustomFields, existing);
+        var known = definitions.Select(d => d.Id).ToHashSet();
+        var merged = existing
+            .Where(kv => known.Contains(kv.Key) && !input.CustomFields.ContainsKey(kv.Key))
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
+        foreach (var (id, value) in submitted)
+        {
+            merged[id] = value;
+        }
+
+        target.CustomFieldsJson = CustomFieldValues.Serialize(merged);
     }
 
     /// <summary>The workflow position of a status, as an expression EF can turn into a SQL CASE.</summary>

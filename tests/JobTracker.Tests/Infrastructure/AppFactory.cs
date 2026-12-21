@@ -26,6 +26,7 @@ public sealed class AppFactory(
         // Generous by default so ordinary tests never trip the limiter. Rate limit tests override these.
         builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
         builder.UseSetting("RateLimiting:GlobalPermitLimit", "100000");
+        builder.UseSetting("RateLimiting:ImportPermitLimit", "1000");
         builder.UseSetting("RateLimiting:EmailPerAddressLimit", "100");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {

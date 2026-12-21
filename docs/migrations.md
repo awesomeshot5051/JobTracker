@@ -17,6 +17,7 @@ The `db/` folder holds one script per migration, numbered in the order to apply 
 
 - `db/001_InitialIdentity.sql`: users, roles, passkeys (a brand new database starts here)
 - `db/002_AddJobApplications.sql`: job applications, contacts, interactions (and widens `LockoutEnd` to microseconds)
+- `db/003_AddCustomFields.sql`: custom field definitions and the per-application values column
 
 Apply only the ones your database does not have yet. `SELECT MigrationId FROM __EFMigrationsHistory;` shows what is
 applied. A test (`MigrationScriptTests`) fails if a script drifts from the model, and also applies them in order to an

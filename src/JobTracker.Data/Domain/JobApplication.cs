@@ -39,6 +39,12 @@ public class JobApplication : ITenantOwned
 
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// Values of the user's custom fields as a JSON object of definition id to text value, or null when none are set.
+    /// Parse and write it through the application layer's CustomFieldValues helper, which validates it.
+    /// </summary>
+    public string? CustomFieldsJson { get; set; }
+
     /// <summary>All timestamps are UTC.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 

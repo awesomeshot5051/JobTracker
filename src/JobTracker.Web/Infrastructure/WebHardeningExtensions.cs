@@ -11,6 +11,7 @@ namespace JobTracker.Web.Infrastructure;
 public static class WebHardeningExtensions
 {
     public const string AuthPolicy = "auth";
+    public const string ImportPolicy = "import";
 
     /// <summary>
     /// Persists Data Protection keys (they sign auth cookies and protect email tokens and antiforgery tokens).
@@ -80,6 +81,22 @@ public static class WebHardeningExtensions
                 return RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = settings.AuthPermitLimit,
+                    Window = TimeSpan.FromSeconds(settings.AuthWindowSeconds),
+                    QueueLimit = 0,
+                });
+            });
+
+            limiter.AddPolicy(ImportPolicy, context =>
+            {
+                var settings = context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+                if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+                {
+                    return RateLimitPartition.GetNoLimiter("read");
+                }
+
+                return RateLimitPartition.GetFixedWindowLimiter("import:" + ClientKey(context), _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = settings.ImportPermitLimit,
                     Window = TimeSpan.FromSeconds(settings.AuthWindowSeconds),
                     QueueLimit = 0,
                 });

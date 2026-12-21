@@ -1,0 +1,44 @@
+@page
+@model JobTracker.Web.Pages.Account.Manage.DeleteAccountModel
+@{
+    ViewData["Title"] = "Delete account";
+}
+<section class="card card-narrow">
+    <h1>Delete account</h1>
+    <p>This permanently deletes your account and all of your data. It cannot be undone.
+       Consider <a href="/Account/Manage/Data">downloading a copy</a> first.</p>
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+
+    @if (Model.LinkSent)
+    {
+        <div class="alert" role="status">We emailed you a link. Open it to finish deleting your account. It expires in a few hours.</div>
+    }
+    else if (Model.RequiresEmailLink && string.IsNullOrEmpty(Model.Input.Token))
+    {
+        <p>Your account has no password, so we first email you a link to confirm it is really you.</p>
+        <form method="post" asp-page-handler="SendLink">
+            <button type="submit" class="btn btn-primary">Email me a confirmation link</button>
+        </form>
+    }
+    else
+    {
+        <form method="post" novalidate>
+            <input type="hidden" asp-for="Input.Token" />
+            @if (Model.HasPassword)
+            {
+                <div class="field">
+                    <label asp-for="Input.Password">Your password</label>
+                    <input asp-for="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
+                </div>
+            }
+            <div class="field">
+                <label asp-for="Input.Confirmation">Type DELETE to confirm</label>
+                <input asp-for="Input.Confirmation" autocomplete="off" required maxlength="10" />
+            </div>
+            <div class="actions actions-start">
+                <button type="submit" class="btn btn-primary">Delete everything</button>
+                <a class="btn" href="/Account/Manage/Data">Cancel</a>
+            </div>
+        </form>
+    }
+</section>

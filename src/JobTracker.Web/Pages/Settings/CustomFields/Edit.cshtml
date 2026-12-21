@@ -1,0 +1,30 @@
+@page
+@model JobTracker.Web.Pages.Settings.CustomFields.EditModel
+@{
+    ViewData["Title"] = "Edit custom field";
+}
+<section class="card card-narrow">
+    <h1>Edit custom field</h1>
+    <p class="muted">Type: @Model.TypeName (it cannot be changed once you have data).</p>
+    <form method="post" novalidate>
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+        <div class="field">
+            <label asp-for="Input.Name">Name</label>
+            <input asp-for="Input.Name" required maxlength="60" />
+            <span asp-validation-for="Input.Name" class="field-error"></span>
+        </div>
+        @if (Model.IsSelect)
+        {
+            <div class="field">
+                <label asp-for="Input.Options">Choices (one per line)</label>
+                <textarea asp-for="Input.Options" rows="5" maxlength="2000"></textarea>
+                <span asp-validation-for="Input.Options" class="field-error"></span>
+            </div>
+        }
+        <div class="actions actions-start">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn" href="/Settings/CustomFields">Cancel</a>
+        </div>
+    </form>
+</section>

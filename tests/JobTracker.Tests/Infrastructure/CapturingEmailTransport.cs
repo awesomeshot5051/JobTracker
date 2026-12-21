@@ -10,8 +10,16 @@ public sealed class CapturingEmailTransport : IEmailTransport
 
     public IReadOnlyCollection<EmailMessageContent> Sent => _sent.ToArray();
 
+    /// <summary>When true every send throws, like a mail server that is down.</summary>
+    public bool FailSends { get; set; }
+
     public Task SendAsync(EmailMessageContent message, CancellationToken cancellationToken = default)
     {
+        if (FailSends)
+        {
+            throw new InvalidOperationException("The mail server is down.");
+        }
+
         _sent.Enqueue(message);
         return Task.CompletedTask;
     }

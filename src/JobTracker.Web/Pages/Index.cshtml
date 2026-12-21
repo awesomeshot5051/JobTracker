@@ -10,10 +10,8 @@
         <p>Track every job application in one place. Keep your applications, contacts, and follow-ups together and private to you.</p>
         @if (User.Identity?.IsAuthenticated == true)
         {
-            <p class="actions">
-                <a class="btn btn-primary" href="/Applications">My applications</a>
-                <a class="btn" href="/Applications/Create">Add application</a>
-            </p>
+            <p>Finish signing in with your second step to open your dashboard.</p>
+            <p class="actions"><a class="btn btn-primary" href="/Account/Manage/SecondFactor">Continue</a></p>
         }
         else
         {

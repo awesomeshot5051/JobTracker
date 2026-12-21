@@ -1,0 +1,66 @@
+@page
+@model JobTracker.Web.Pages.Settings.CustomFields.IndexModel
+@{
+    ViewData["Title"] = "Custom fields";
+}
+<section class="card">
+    <h1>Custom fields</h1>
+    <p>Add your own fields to every application, for example "Visa sponsorship" or "Hiring manager". They are private to your account.</p>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+
+    @if (Model.Definitions.Count == 0)
+    {
+        <p class="muted">No custom fields yet.</p>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var definition in Model.Definitions)
+            {
+                <li class="list-row">
+                    <strong>@definition.Name</strong>
+                    <span class="badge">@definition.Type</span>
+                    @if (definition.Type == CustomFieldType.Select)
+                    {
+                        <span class="muted">@string.Join(", ", CustomFieldValues.ParseOptions(definition.OptionsJson))</span>
+                    }
+                    <a href="/Settings/CustomFields/Edit?id=@definition.Id">Edit</a>
+                    <form method="post" asp-page-handler="Delete" class="row-form">
+                        <input type="hidden" name="id" value="@definition.Id" />
+                        <button type="submit" class="btn">Delete</button>
+                    </form>
+                </li>
+            }
+        </ul>
+        <p class="hint">Deleting a field also removes its values from your applications.</p>
+    }
+
+    @if (Model.Definitions.Count < CustomFieldService.MaxFieldsPerUser)
+    {
+        <h2>Add a field</h2>
+        <form method="post" asp-page-handler="Add" novalidate>
+            <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="Input.Name">Name</label>
+                    <input asp-for="Input.Name" required maxlength="60" />
+                    <span asp-validation-for="Input.Name" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Type">Type</label>
+                    <select asp-for="Input.Type" asp-items="Html.GetEnumSelectList<CustomFieldType>()"></select>
+                </div>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Options">Choices (only for the Select type, one per line)</label>
+                <textarea asp-for="Input.Options" rows="4" maxlength="2000"></textarea>
+                <span asp-validation-for="Input.Options" class="field-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Add field</button>
+        </form>
+    }
+    else
+    {
+        <p class="field-error">You have reached the limit of @CustomFieldService.MaxFieldsPerUser custom fields.</p>
+    }
+</section>

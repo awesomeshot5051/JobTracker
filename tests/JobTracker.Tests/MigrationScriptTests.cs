@@ -16,7 +16,7 @@ namespace JobTracker.Tests;
 [Collection(MariaDbCollection.Name)]
 public sealed class MigrationScriptTests(MariaDbFixture db)
 {
-    private static readonly string[] Files = ["001_InitialIdentity.sql", "002_AddJobApplications.sql"];
+    private static readonly string[] Files = ["001_InitialIdentity.sql", "002_AddJobApplications.sql", "003_AddCustomFields.sql"];
 
     private static string Normalize(string sql) => sql.TrimStart('\uFEFF').Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd();
 
@@ -68,13 +68,13 @@ public sealed class MigrationScriptTests(MariaDbFixture db)
         }
 
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('AspNetUsers','JobApplications','Contacts','Interactions','AspNetUserPasskeys')";
-        Assert.Equal(5L, Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+        command.CommandText = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('AspNetUsers','JobApplications','Contacts','Interactions','AspNetUserPasskeys','CustomFieldDefinitions')";
+        Assert.Equal(6L, Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
 
         command.CommandText = "SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'AspNetUsers' AND column_name = 'LockoutEnd'";
         Assert.Equal("datetime(6)", Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
 
         command.CommandText = "SELECT COUNT(*) FROM __EFMigrationsHistory";
-        Assert.Equal(2L, Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(3L, Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
     }
 }

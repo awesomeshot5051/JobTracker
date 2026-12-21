@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using JobTracker.Application.CustomFields;
 using JobTracker.Data.Domain;
 
 namespace JobTracker.Application.Applications;
@@ -50,6 +51,9 @@ public sealed class JobApplicationInput : IValidatableObject
     [StringLength(10000)]
     public string? Notes { get; set; }
 
+    /// <summary>The user's custom field values, keyed by definition id. Checked against that user's own definitions on save.</summary>
+    public Dictionary<Guid, string?> CustomFields { get; set; } = [];
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (!string.IsNullOrWhiteSpace(PostingUrl) && !UrlRules.IsHttpUrl(PostingUrl))
@@ -80,5 +84,6 @@ public sealed class JobApplicationInput : IValidatableObject
         DateApplied = a.DateApplied,
         FollowUpDate = a.FollowUpDate,
         Notes = a.Notes,
+        CustomFields = CustomFieldValues.Parse(a.CustomFieldsJson).ToDictionary(kv => kv.Key, kv => (string?)kv.Value),
     };
 }

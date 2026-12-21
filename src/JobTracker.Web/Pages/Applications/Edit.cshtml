@@ -7,7 +7,7 @@
     <h1>Edit application</h1>
     <form method="post" novalidate>
         <input type="hidden" name="id" value="@Model.Id" />
-        <partial name="_ApplicationForm" model="Model.Input" view-data='new ViewDataDictionary(ViewData) { TemplateInfo = { HtmlFieldPrefix = "Input" } }' />
+        <partial name="_ApplicationForm" model="Model.Input" view-data="FormViewData.For(ViewData, Model.Definitions)" />
         <div class="actions actions-start">
             <button type="submit" class="btn btn-primary">Save changes</button>
             <a class="btn" href="/Applications/Details?id=@Model.Id">Cancel</a>

@@ -1,11 +1,12 @@
 using JobTracker.Application.Applications;
+using JobTracker.Application.CustomFields;
 using JobTracker.Data.Domain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace JobTracker.Web.Pages.Applications;
 
-public class IndexModel(JobApplicationService applications) : PageModel
+public class IndexModel(JobApplicationService applications, CustomFieldService customFields) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public string? Search { get; set; }
@@ -66,6 +67,16 @@ public class IndexModel(JobApplicationService applications) : PageModel
         StatusMessage = changed ? "Status updated." : "That application was not found.";
         return LocalRedirect(!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/Applications");
     }
+
+    /// <summary>Downloads every application of the signed-in user as a CSV file that can be imported again.</summary>
+    public async Task<IActionResult> OnGetExportAsync()
+    {
+        var csv = ApplicationCsv.Export(await applications.ListAllAsync(), await customFields.ListAsync());
+        return File(ApplicationCsv.ToFileBytes(csv), "text/csv; charset=utf-8", $"job-applications-{DateTime.UtcNow:yyyy-MM-dd}.csv");
+    }
+
+    public async Task<IActionResult> OnGetTemplateAsync() =>
+        File(ApplicationCsv.ToFileBytes(ApplicationCsv.Template(await customFields.ListAsync())), "text/csv; charset=utf-8", "job-applications-template.csv");
 
     public string PageUrl(int page) =>
         Url.Page("/Applications/Index", new

@@ -81,6 +81,56 @@
         <span asp-validation-for="PayCurrency" class="field-error"></span>
     </div>
 </div>
+@if (ViewData["CustomFieldDefinitions"] is IReadOnlyList<CustomFieldDefinition> customDefinitions && customDefinitions.Count > 0)
+{
+    <h2 class="form-section">Your custom fields</h2>
+    <div class="form-grid">
+        @foreach (var definition in customDefinitions)
+        {
+            var fieldName = $"Input.CustomFields[{definition.Id}]";
+            var fieldId = $"custom-{definition.Id}";
+            Model.CustomFields.TryGetValue(definition.Id, out var current);
+            <div class="field">
+                <label for="@fieldId">@definition.Name</label>
+                @switch (definition.Type)
+                {
+                    case CustomFieldType.Number:
+                        <input id="@fieldId" name="@fieldName" value="@current" type="number" step="any" inputmode="decimal" />
+                        break;
+                    case CustomFieldType.Date:
+                        <input id="@fieldId" name="@fieldName" value="@current" type="date" />
+                        break;
+                    case CustomFieldType.Checkbox:
+                        <select id="@fieldId" name="@fieldName">
+                            <option value="" selected="@string.IsNullOrEmpty(current)">Not set</option>
+                            <option value="true" selected="@(current == "true")">Yes</option>
+                            <option value="false" selected="@(current == "false")">No</option>
+                        </select>
+                        break;
+                    case CustomFieldType.Select:
+                        <select id="@fieldId" name="@fieldName">
+                            <option value="" selected="@string.IsNullOrEmpty(current)">Not set</option>
+                            @{
+                                var choices = JobTracker.Application.CustomFields.CustomFieldValues.ParseOptions(definition.OptionsJson);
+                            }
+                            @foreach (var option in choices)
+                            {
+                                <option value="@option" selected="@(string.Equals(current, option, StringComparison.OrdinalIgnoreCase))">@option</option>
+                            }
+                            @if (!string.IsNullOrEmpty(current) && !choices.Contains(current, StringComparer.OrdinalIgnoreCase))
+                            {
+                                <option value="@current" selected="selected">@current (no longer a choice)</option>
+                            }
+                        </select>
+                        break;
+                    default:
+                        <input id="@fieldId" name="@fieldName" value="@current" maxlength="500" />
+                        break;
+                }
+            </div>
+        }
+    </div>
+}
 <div class="field">
     <label asp-for="Notes"></label>
     <textarea asp-for="Notes" rows="5" maxlength="10000"></textarea>
