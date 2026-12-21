@@ -14,6 +14,8 @@ namespace JobTracker.Application.Applications;
 /// </summary>
 public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser currentUser, TimeProvider clock)
 {
+    public const int BoardLimit = 300;
+
     private string UserId => currentUser.UserId ?? throw new InvalidOperationException("No signed-in user.");
 
     public async Task<PagedResult<JobApplication>> ListAsync(JobApplicationQuery query, CancellationToken cancellationToken = default)
@@ -107,6 +109,17 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
         db.JobApplications.AddRange(created);
         await db.SaveChangesAsync(cancellationToken);
         return created.Count;
+    }
+
+    /// <summary>The most recently updated applications for the board view, newest first. Capped so the page stays light.</summary>
+    public async Task<IReadOnlyList<JobApplication>> ListForBoardAsync(int limit = BoardLimit, CancellationToken cancellationToken = default)
+    {
+        var userId = UserId;
+        return await db.JobApplications.AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .OrderByDescending(a => a.UpdatedAt).ThenBy(a => a.Id)
+            .Take(Math.Clamp(limit, 1, BoardLimit))
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>Every application of the signed-in user, oldest first. For exports.</summary>

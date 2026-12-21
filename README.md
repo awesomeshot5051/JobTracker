@@ -14,7 +14,7 @@ Razor Pages, and MariaDB. Open source under the MIT license.
   remote, hybrid, or on-site, pay range, dates, and notes
 - Statuses: Saved, Applied, Screening, Interviewing, Offer, Accepted, Rejected, Withdrawn, Ghosted (quick change from the list)
 - Contacts per application, and a timeline of emails, calls, interviews, and notes
-- Search, filters, sorting, and paging; a layout that works on a phone
+- Search, filters, sorting, and paging; a Kanban board by status; a layout that works on a phone
 - Dashboard: counts by status, follow-ups that are due, recent activity
 - Your own custom fields (text, number, date, yes/no, or a pick list)
 - CSV export and all-or-nothing CSV import, "download my data" (ZIP), and full account deletion

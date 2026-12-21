@@ -1,0 +1,48 @@
+@page
+@model JobTracker.Web.Pages.Applications.BoardModel
+@{
+    ViewData["Title"] = "Board";
+}
+<section class="card">
+    <div class="title-row">
+        <h1>Board</h1>
+        <div class="actions">
+            <a class="btn btn-primary" href="/Applications/Create">Add application</a>
+            <a class="btn" href="/Applications">List view</a>
+        </div>
+    </div>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+    @if (Model.Truncated)
+    {
+        <p class="hint">Showing your @JobApplicationService.BoardLimit most recently updated applications. Use the list to see the rest.</p>
+    }
+    <div class="board" role="list">
+        @foreach (var column in Model.Columns)
+        {
+            <section class="board-column" role="listitem" aria-label="@Labels.Of(column.Status)">
+                <h2>@Labels.Of(column.Status) <span class="badge">@column.Items.Count</span></h2>
+                @if (column.Items.Count == 0)
+                {
+                    <p class="muted">Empty</p>
+                }
+                @foreach (var a in column.Items)
+                {
+                    <article class="board-card">
+                        <a href="/Applications/Details?id=@a.Id"><strong>@a.Company</strong></a>
+                        <div>@a.JobTitle</div>
+                        @if (a.FollowUpDate is { } due)
+                        {
+                            <div class="hint">Follow up @due.ToString("yyyy-MM-dd")</div>
+                        }
+                        <form method="post" asp-page-handler="Move" class="row-form">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <label class="sr-only" for="move-@a.Id">Move @a.Company to</label>
+                            <select id="move-@a.Id" name="status" asp-items="Labels.Statuses(a.Status)"></select>
+                            <button type="submit" class="btn">Move</button>
+                        </form>
+                    </article>
+                }
+            </section>
+        }
+    </div>
+</section>
