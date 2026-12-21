@@ -21,6 +21,9 @@ builder.Services.AddJobTrackerData(runtimeConnection);
 builder.Services.AddJobTrackerIdentity(builder.Configuration);
 builder.Services.AddJobTrackerEmail(builder.Configuration, builder.Environment);
 builder.Services.AddJobTrackerRegistration(builder.Configuration);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+builder.Services.AddJobTrackerApplications();
 
 // Secure by default: the fallback policy (set in AddJobTrackerIdentity) requires a signed-in user whose session
 // completed a second factor. Pages opt out with [AllowAnonymous], or [Authorize] for the 2FA enrollment pages.
@@ -59,6 +62,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseRequestLocalization(new RequestLocalizationOptions().SetDefaultCulture("en-US").AddSupportedCultures("en-US").AddSupportedUICultures("en-US"));
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (!app.Environment.IsDevelopment())

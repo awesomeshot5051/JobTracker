@@ -1,0 +1,164 @@
+@page
+@model JobTracker.Web.Pages.Applications.DetailsModel
+@{
+    var a = Model.Application!;
+    var postingLink = Labels.SafeLink(a.PostingUrl);
+    ViewData["Title"] = a.Company;
+}
+<section class="card">
+    <div class="title-row">
+        <div>
+            <h1>@a.Company</h1>
+            <p class="lead">@a.JobTitle <span class="@Labels.BadgeClass(a.Status)">@Labels.Of(a.Status)</span></p>
+        </div>
+        <div class="actions">
+            <a class="btn" href="/Applications/Edit?id=@a.Id">Edit</a>
+            <a class="btn" href="/Applications/Delete?id=@a.Id">Delete</a>
+        </div>
+    </div>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+
+    <form method="post" asp-page-handler="Status" class="row-form">
+        <input type="hidden" name="id" value="@a.Id" />
+        <label for="quick-status">Change status</label>
+        <select id="quick-status" name="status" asp-items="Labels.Statuses(a.Status)"></select>
+        <button type="submit" class="btn">Update</button>
+    </form>
+
+    <dl class="facts">
+        <div><dt>Type</dt><dd>@Labels.Of(a.EmploymentType), @Labels.Of(a.WorkArrangement)</dd></div>
+        <div><dt>Location</dt><dd>@(a.Location ?? "Not set")</dd></div>
+        <div><dt>Source</dt><dd>@(a.Source ?? "Not set")</dd></div>
+        <div><dt>Applied</dt><dd>@(a.DateApplied?.ToString("yyyy-MM-dd") ?? "Not yet")</dd></div>
+        <div><dt>Follow up</dt><dd>@(a.FollowUpDate?.ToString("yyyy-MM-dd") ?? "None")</dd></div>
+        <div>
+            <dt>Pay</dt>
+            <dd>
+                @if (a.PayMin is not null || a.PayMax is not null)
+                {
+                    @:@a.PayCurrency @(a.PayMin?.ToString("N0") ?? "?") to @(a.PayMax?.ToString("N0") ?? "?") @(a.PayPeriod is { } p ? Labels.Of(p) : "")
+                }
+                else
+                {
+                    @:Not set
+                }
+            </dd>
+        </div>
+        <div>
+            <dt>Posting</dt>
+            <dd>
+                @if (postingLink is not null)
+                {
+                    <a href="@postingLink" target="_blank" rel="noopener noreferrer nofollow">Open posting</a>
+                }
+                else
+                {
+                    @:Not set
+                }
+            </dd>
+        </div>
+    </dl>
+
+    @if (!string.IsNullOrEmpty(a.Notes))
+    {
+        <h2>Notes</h2>
+        <p class="notes">@a.Notes</p>
+    }
+</section>
+
+<section class="card section-gap">
+    <h2>Contacts</h2>
+    @if (a.Contacts.Count == 0)
+    {
+        <p class="muted">No contacts yet.</p>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var contact in a.Contacts)
+            {
+                var linkedIn = Labels.SafeLink(contact.LinkedInUrl);
+                <li class="list-row">
+                    <div>
+                        <strong>@contact.Name</strong>@(contact.Role is null ? "" : ", " + contact.Role)<br />
+                        @if (contact.Email is not null) { <a href="mailto:@contact.Email">@contact.Email</a> }
+                        @if (contact.Phone is not null) { <span> @contact.Phone</span> }
+                        @if (linkedIn is not null) { <a href="@linkedIn" target="_blank" rel="noopener noreferrer nofollow">LinkedIn</a> }
+                    </div>
+                    <a href="/Applications/Contacts/Edit?applicationId=@a.Id&id=@contact.Id">Edit</a>
+                    <form method="post" asp-page-handler="DeleteContact" class="row-form">
+                        <input type="hidden" name="id" value="@a.Id" />
+                        <input type="hidden" name="contactId" value="@contact.Id" />
+                        <button type="submit" class="btn">Delete</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+
+    <h3>Add a contact</h3>
+    <form method="post" asp-page-handler="AddContact" novalidate>
+        <input type="hidden" name="id" value="@a.Id" />
+        <div class="form-grid">
+            <div class="field"><label asp-for="Contact.Name"></label><input asp-for="Contact.Name" required maxlength="200" /><span asp-validation-for="Contact.Name" class="field-error"></span></div>
+            <div class="field"><label asp-for="Contact.Role"></label><input asp-for="Contact.Role" maxlength="200" /></div>
+            <div class="field"><label asp-for="Contact.Email"></label><input asp-for="Contact.Email" type="email" maxlength="254" /><span asp-validation-for="Contact.Email" class="field-error"></span></div>
+            <div class="field"><label asp-for="Contact.Phone"></label><input asp-for="Contact.Phone" type="tel" maxlength="50" /></div>
+            <div class="field"><label asp-for="Contact.LinkedInUrl"></label><input asp-for="Contact.LinkedInUrl" type="url" maxlength="500" /><span asp-validation-for="Contact.LinkedInUrl" class="field-error"></span></div>
+        </div>
+        <button type="submit" class="btn">Add contact</button>
+    </form>
+</section>
+
+<section class="card section-gap">
+    <h2>Timeline</h2>
+    @if (a.Interactions.Count == 0)
+    {
+        <p class="muted">Nothing logged yet.</p>
+    }
+    else
+    {
+        <ol class="timeline">
+            @foreach (var interaction in a.Interactions)
+            {
+                <li>
+                    <div class="timeline-head">
+                        <span class="badge">@Labels.Of(interaction.Type)</span>
+                        <time datetime="@interaction.OccurredAt.UtcDateTime.ToString("O")" data-local-time>@interaction.OccurredAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</time>
+                        <form method="post" asp-page-handler="DeleteInteraction" class="row-form">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <input type="hidden" name="interactionId" value="@interaction.Id" />
+                            <button type="submit" class="btn">Delete</button>
+                        </form>
+                    </div>
+                    <p class="notes">@interaction.Summary</p>
+                </li>
+            }
+        </ol>
+    }
+
+    <h3>Log something</h3>
+    <form method="post" asp-page-handler="AddInteraction" novalidate>
+        <input type="hidden" name="id" value="@a.Id" />
+        <input type="hidden" asp-for="Interaction.TimezoneOffsetMinutes" data-tz-offset />
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Interaction.Type">Type</label>
+                <select asp-for="Interaction.Type" asp-items="Labels.InteractionTypes(Model.Interaction.Type)"></select>
+            </div>
+            <div class="field">
+                <label asp-for="Interaction.When">When</label>
+                <input asp-for="Interaction.When" type="datetime-local" data-default-now value="@Model.Interaction.When?.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)" />
+                <span asp-validation-for="Interaction.When" class="field-error"></span>
+            </div>
+        </div>
+        <div class="field">
+            <label asp-for="Interaction.Summary">What happened</label>
+            <textarea asp-for="Interaction.Summary" rows="3" required maxlength="4000"></textarea>
+            <span asp-validation-for="Interaction.Summary" class="field-error"></span>
+        </div>
+        <button type="submit" class="btn">Add to timeline</button>
+    </form>
+</section>
+<script src="~/js/localtime.js" asp-append-version="true"></script>

@@ -9,7 +9,9 @@ deployment) arrives in a later phase.
 Done so far: sign up with email confirmation, password reset, mandatory two-factor authentication (authenticator
 app with recovery codes, or passkeys), sign in with Google, Microsoft, LinkedIn, or Facebook (each optional), strict
 browser security headers, rate limiting, themed layout, health checks.
-The tracker itself (applications, contacts, dashboard, import and export) comes in later phases.
+The tracker: add, edit, search, filter, sort, and page through job applications, change status quickly, keep
+contacts and a timeline per application. Every user's data is isolated (see [docs/tenant-isolation.md](docs/tenant-isolation.md)).
+Coming later: dashboard, CSV import and export, custom fields, account deletion.
 
 Security notes: [docs/security.md](docs/security.md). Provider and passkey setup: [docs/providers.md](docs/providers.md).
 
@@ -25,7 +27,7 @@ Store settings with user-secrets, never in files that get committed:
     # Optional in development: without a Resend key, emails print to the console instead of being sent.
     dotnet user-secrets set "Resend:ApiKey" "re_..."
 
-Create the schema by applying a generated script, see [docs/migrations.md](docs/migrations.md). Then run:
+Create the schema by applying the scripts in `db/` in order, see [docs/migrations.md](docs/migrations.md). Then run:
 
     dotnet run --project src/JobTracker.Web
 

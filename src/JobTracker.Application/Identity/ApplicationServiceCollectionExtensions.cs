@@ -1,3 +1,4 @@
+using JobTracker.Application.Applications;
 using JobTracker.Application.Email;
 using JobTracker.Application.Options;
 using JobTracker.Application.Security;
@@ -130,6 +131,16 @@ public static class ApplicationServiceCollectionExtensions
                 "Resend:ApiKey is not configured. Set it with user-secrets or the Resend__ApiKey environment variable.");
         }
 
+        return services;
+    }
+
+    /// <summary>The tracker's own services. They all act for the signed-in user supplied by <see cref="ICurrentUser"/>.</summary>
+    public static IServiceCollection AddJobTrackerApplications(this IServiceCollection services)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<JobApplicationService>();
+        services.AddScoped<ContactService>();
+        services.AddScoped<InteractionService>();
         return services;
     }
 

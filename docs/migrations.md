@@ -11,11 +11,29 @@ Migrations are plain SQL scripts that you review and apply with a separate migra
 - Migration user (`jobtracker_migrate`): `CREATE, ALTER, DROP, INDEX, REFERENCES` plus the data privileges,
   used only while applying a script. Do not give it to the running app.
 
+## Ready-made scripts
+
+The `db/` folder holds one script per migration, numbered in the order to apply them:
+
+- `db/001_InitialIdentity.sql`: users, roles, passkeys (a brand new database starts here)
+- `db/002_AddJobApplications.sql`: job applications, contacts, interactions (and widens `LockoutEnd` to microseconds)
+
+Apply only the ones your database does not have yet. `SELECT MigrationId FROM __EFMigrationsHistory;` shows what is
+applied. A test (`MigrationScriptTests`) fails if a script drifts from the model, and also applies them in order to an
+empty MariaDB, so these files are safe to use as they are.
+
 ## Generate a script
 
 Install the EF tool once (a local tool path keeps it out of the repo):
 
     dotnet tool install dotnet-ef --version 10.0.* --tool-path ~/.cache/jobtracker/tools
+
+After adding a migration, regenerate the matching file in `db/`. The EF tool writes a UTF-8 byte order mark, which the
+test tolerates but `mariadb` may not, so strip it:
+
+    ~/.cache/jobtracker/tools/dotnet-ef migrations script PreviousMigration NewMigration \
+      --project src/JobTracker.Data --startup-project src/JobTracker.Web -o db/003_Name.sql
+    sed -i '1s/^\xEF\xBB\xBF//' db/003_Name.sql
 
 Generate a script for a fresh database (all migrations):
 

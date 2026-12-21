@@ -1,0 +1,22 @@
+@page
+@model JobTracker.Web.Pages.Applications.Contacts.EditModel
+@{
+    ViewData["Title"] = "Edit contact";
+}
+<section class="card card-narrow">
+    <h1>Edit contact</h1>
+    <form method="post" novalidate>
+        <input type="hidden" name="applicationId" value="@Model.ApplicationId" />
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+        <div class="field"><label asp-for="Input.Name"></label><input asp-for="Input.Name" required maxlength="200" /><span asp-validation-for="Input.Name" class="field-error"></span></div>
+        <div class="field"><label asp-for="Input.Role"></label><input asp-for="Input.Role" maxlength="200" /></div>
+        <div class="field"><label asp-for="Input.Email"></label><input asp-for="Input.Email" type="email" maxlength="254" /><span asp-validation-for="Input.Email" class="field-error"></span></div>
+        <div class="field"><label asp-for="Input.Phone"></label><input asp-for="Input.Phone" type="tel" maxlength="50" /></div>
+        <div class="field"><label asp-for="Input.LinkedInUrl"></label><input asp-for="Input.LinkedInUrl" type="url" maxlength="500" /><span asp-validation-for="Input.LinkedInUrl" class="field-error"></span></div>
+        <div class="actions actions-start">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn" href="/Applications/Details?id=@Model.ApplicationId">Cancel</a>
+        </div>
+    </form>
+</section>

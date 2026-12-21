@@ -1,0 +1,88 @@
+@using JobTracker.Application.Applications
+@using JobTracker.Data.Domain
+@using JobTracker.Web.Infrastructure
+@model JobApplicationInput
+<div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+<div class="form-grid">
+    <div class="field">
+        <label asp-for="Company"></label>
+        <input asp-for="Company" required maxlength="200" autocomplete="organization" />
+        <span asp-validation-for="Company" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="JobTitle"></label>
+        <input asp-for="JobTitle" required maxlength="200" />
+        <span asp-validation-for="JobTitle" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Status"></label>
+        <select asp-for="Status" asp-items="Labels.Statuses(Model.Status)"></select>
+    </div>
+    <div class="field">
+        <label asp-for="EmploymentType"></label>
+        <select asp-for="EmploymentType" asp-items="Labels.EmploymentTypes(Model.EmploymentType)"></select>
+    </div>
+    <div class="field">
+        <label asp-for="WorkArrangement"></label>
+        <select asp-for="WorkArrangement" asp-items="Labels.WorkArrangements(Model.WorkArrangement)"></select>
+    </div>
+    <div class="field">
+        <label asp-for="Location"></label>
+        <input asp-for="Location" maxlength="200" />
+        <span asp-validation-for="Location" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Source"></label>
+        <input asp-for="Source" maxlength="100" list="source-suggestions" />
+        <datalist id="source-suggestions">
+            <option value="LinkedIn"></option>
+            <option value="Indeed"></option>
+            <option value="Company website"></option>
+            <option value="Referral"></option>
+            <option value="Recruiter"></option>
+            <option value="Job fair"></option>
+        </datalist>
+        <span asp-validation-for="Source" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="PostingUrl"></label>
+        <input asp-for="PostingUrl" type="url" maxlength="2000" inputmode="url" />
+        <span asp-validation-for="PostingUrl" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="DateApplied"></label>
+        <input asp-for="DateApplied" type="date" value="@Model.DateApplied?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+        <span asp-validation-for="DateApplied" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="FollowUpDate"></label>
+        <input asp-for="FollowUpDate" type="date" value="@Model.FollowUpDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+        <span asp-validation-for="FollowUpDate" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="PayMin"></label>
+        <input asp-for="PayMin" type="number" min="0" step="0.01" inputmode="decimal" />
+        <span asp-validation-for="PayMin" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="PayMax"></label>
+        <input asp-for="PayMax" type="number" min="0" step="0.01" inputmode="decimal" />
+        <span asp-validation-for="PayMax" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="PayPeriod"></label>
+        <select asp-for="PayPeriod" asp-items="Labels.PayPeriods(Model.PayPeriod)">
+            <option value="">Not set</option>
+        </select>
+    </div>
+    <div class="field">
+        <label asp-for="PayCurrency"></label>
+        <input asp-for="PayCurrency" maxlength="3" placeholder="USD" />
+        <span asp-validation-for="PayCurrency" class="field-error"></span>
+    </div>
+</div>
+<div class="field">
+    <label asp-for="Notes"></label>
+    <textarea asp-for="Notes" rows="5" maxlength="10000"></textarea>
+    <span asp-validation-for="Notes" class="field-error"></span>
+</div>

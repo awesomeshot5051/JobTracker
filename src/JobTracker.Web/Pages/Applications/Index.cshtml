@@ -1,0 +1,112 @@
+@page
+@model JobTracker.Web.Pages.Applications.IndexModel
+@{
+    ViewData["Title"] = "Applications";
+}
+<section class="card">
+    <div class="title-row">
+        <h1>Applications</h1>
+        <a class="btn btn-primary" href="/Applications/Create">Add application</a>
+    </div>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+
+    <form method="get" class="filters" role="search">
+        <div class="field">
+            <label for="search">Search</label>
+            <input id="search" name="search" value="@Model.Search" maxlength="200" placeholder="Company, title, location, source" />
+        </div>
+        <div class="field">
+            <label for="status">Status</label>
+            <select id="status" name="status" asp-items="Labels.Statuses(Model.Status)"><option value="">All</option></select>
+        </div>
+        <div class="field">
+            <label for="employmentType">Type</label>
+            <select id="employmentType" name="employmentType" asp-items="Labels.EmploymentTypes(Model.EmploymentType)"><option value="">All</option></select>
+        </div>
+        <div class="field">
+            <label for="workArrangement">Arrangement</label>
+            <select id="workArrangement" name="workArrangement" asp-items="Labels.WorkArrangements(Model.WorkArrangement)"><option value="">All</option></select>
+        </div>
+        <div class="field">
+            <label for="sort">Sort by</label>
+            <select id="sort" name="sort">
+                @foreach (var option in Enum.GetValues<ApplicationSort>())
+                {
+                    <option value="@option" selected="@(option == Model.Sort)">@IndexModel.SortLabel(option)</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="desc">Order</label>
+            <select id="desc" name="desc">
+                <option value="true" selected="@Model.Desc">Descending</option>
+                <option value="false" selected="@(!Model.Desc)">Ascending</option>
+            </select>
+        </div>
+        <div class="field filter-actions">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            <a class="btn" href="/Applications">Reset</a>
+        </div>
+    </form>
+
+    @if (Model.Result.Total == 0)
+    {
+        <p class="muted">No applications match. <a href="/Applications/Create">Add one</a>.</p>
+    }
+    else
+    {
+        <p class="muted">@Model.Result.Total @(Model.Result.Total == 1 ? "application" : "applications")</p>
+        <div class="table-wrap">
+            <table class="table responsive-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Company</th>
+                        <th scope="col">Title</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Applied</th>
+                        <th scope="col">Follow up</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var application in Model.Result.Items)
+                    {
+                        <tr>
+                            <td data-label="Company"><a href="/Applications/Details?id=@application.Id">@application.Company</a></td>
+                            <td data-label="Title">@application.JobTitle</td>
+                            <td data-label="Status">
+                                <form method="post" asp-page-handler="Status" class="row-form">
+                                    <input type="hidden" name="id" value="@application.Id" />
+                                    <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                                    <label class="sr-only" for="status-@application.Id">Status for @application.Company</label>
+                                    <select id="status-@application.Id" name="status" asp-items="Labels.Statuses(application.Status)"></select>
+                                    <button type="submit" class="btn">Set</button>
+                                </form>
+                            </td>
+                            <td data-label="Type">@Labels.Of(application.EmploymentType), @Labels.Of(application.WorkArrangement)</td>
+                            <td data-label="Applied">@application.DateApplied?.ToString("yyyy-MM-dd")</td>
+                            <td data-label="Follow up">@application.FollowUpDate?.ToString("yyyy-MM-dd")</td>
+                            <td data-label=""><a href="/Applications/Edit?id=@application.Id">Edit</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Result.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="Pages">
+                @if (Model.Result.Page > 1)
+                {
+                    <a class="btn" href="@Model.PageUrl(Model.Result.Page - 1)">Previous</a>
+                }
+                <span>Page @Model.Result.Page of @Model.Result.TotalPages</span>
+                @if (Model.Result.Page < Model.Result.TotalPages)
+                {
+                    <a class="btn" href="@Model.PageUrl(Model.Result.Page + 1)">Next</a>
+                }
+            </nav>
+        }
+    }
+</section>

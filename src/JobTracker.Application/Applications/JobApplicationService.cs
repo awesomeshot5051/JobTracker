@@ -1,0 +1,218 @@
+using System.Linq.Expressions;
+using JobTracker.Data;
+using JobTracker.Data.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace JobTracker.Application.Applications;
+
+/// <summary>
+/// Job application CRUD for the signed-in user. Isolation does not rely on any one mechanism: the DbContext's
+/// global query filter scopes every read, every query here also names the user explicitly, and the DbContext
+/// refuses to save another user's rows. Methods return null or false for "not found" and for "not yours" alike,
+/// so a guessed id reveals nothing.
+/// </summary>
+public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser currentUser, TimeProvider clock)
+{
+    private string UserId => currentUser.UserId ?? throw new InvalidOperationException("No signed-in user.");
+
+    public async Task<PagedResult<JobApplication>> ListAsync(JobApplicationQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var userId = UserId;
+        var pageSize = Math.Clamp(query.PageSize, 1, JobApplicationQuery.MaxPageSize);
+        var page = Math.Max(1, query.Page);
+
+        var items = db.JobApplications.AsNoTracking().Where(a => a.UserId == userId);
+
+        foreach (var term in SearchTerms(query.Search))
+        {
+            items = items.Where(a =>
+                a.Company.Contains(term)
+                || a.JobTitle.Contains(term)
+                || (a.Location != null && a.Location.Contains(term))
+                || (a.Source != null && a.Source.Contains(term)));
+        }
+
+        if (query.Status is { } status)
+        {
+            items = items.Where(a => a.Status == status);
+        }
+
+        if (query.EmploymentType is { } type)
+        {
+            items = items.Where(a => a.EmploymentType == type);
+        }
+
+        if (query.WorkArrangement is { } arrangement)
+        {
+            items = items.Where(a => a.WorkArrangement == arrangement);
+        }
+
+        var total = await items.CountAsync(cancellationToken);
+        var ordered = Order(items, query.Sort, query.Descending);
+        var pageItems = await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return new PagedResult<JobApplication>(pageItems, total, page, pageSize);
+    }
+
+    /// <summary>Loads one application with its contacts and interaction timeline (newest first).</summary>
+    public async Task<JobApplication?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var userId = UserId;
+        return await db.JobApplications
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(a => a.Contacts.OrderBy(c => c.Name))
+            .Include(a => a.Interactions.OrderByDescending(i => i.OccurredAt))
+            .SingleOrDefaultAsync(a => a.Id == id && a.UserId == userId, cancellationToken);
+    }
+
+    public async Task<JobApplication> CreateAsync(JobApplicationInput input, CancellationToken cancellationToken = default)
+    {
+        InputValidation.EnsureValid(input);
+        var now = clock.GetUtcNow();
+        var application = new JobApplication { UserId = UserId, CreatedAt = now, UpdatedAt = now, StatusChangedAt = now };
+        Apply(application, input);
+        EnsureAppliedDate(application, now);
+        db.JobApplications.Add(application);
+        await db.SaveChangesAsync(cancellationToken);
+        return application;
+    }
+
+    public async Task<bool> UpdateAsync(Guid id, JobApplicationInput input, CancellationToken cancellationToken = default)
+    {
+        InputValidation.EnsureValid(input);
+        var application = await FindTrackedAsync(id, cancellationToken);
+        if (application is null)
+        {
+            return false;
+        }
+
+        var statusChanged = application.Status != input.Status;
+        Apply(application, input);
+        var now = clock.GetUtcNow();
+        EnsureAppliedDate(application, now);
+        application.UpdatedAt = now;
+        if (statusChanged)
+        {
+            application.StatusChangedAt = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> ChangeStatusAsync(Guid id, ApplicationStatus status, CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status));
+        }
+
+        var application = await FindTrackedAsync(id, cancellationToken);
+        if (application is null)
+        {
+            return false;
+        }
+
+        if (application.Status != status)
+        {
+            var now = clock.GetUtcNow();
+            application.Status = status;
+            application.StatusChangedAt = now;
+            application.UpdatedAt = now;
+            EnsureAppliedDate(application, now);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var application = await FindTrackedAsync(id, cancellationToken);
+        if (application is null)
+        {
+            return false;
+        }
+
+        db.JobApplications.Remove(application);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>An application marked Applied with no date gets today's date, the same way from every path.</summary>
+    private static void EnsureAppliedDate(JobApplication application, DateTimeOffset now)
+    {
+        if (application.Status == ApplicationStatus.Applied && application.DateApplied is null)
+        {
+            application.DateApplied = DateOnly.FromDateTime(now.UtcDateTime);
+        }
+    }
+
+    private Task<JobApplication?> FindTrackedAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = UserId;
+        return db.JobApplications.SingleOrDefaultAsync(a => a.Id == id && a.UserId == userId, cancellationToken);
+    }
+
+    private static void Apply(JobApplication target, JobApplicationInput input)
+    {
+        if (!Enum.IsDefined(input.Status) || !Enum.IsDefined(input.EmploymentType) || !Enum.IsDefined(input.WorkArrangement)
+            || (input.PayPeriod is { } period && !Enum.IsDefined(period)))
+        {
+            throw new System.ComponentModel.DataAnnotations.ValidationException("An option is not valid.");
+        }
+
+        target.Company = input.Company.Trim();
+        target.JobTitle = input.JobTitle.Trim();
+        target.PostingUrl = InputValidation.Clean(input.PostingUrl);
+        target.Source = InputValidation.Clean(input.Source);
+        target.Location = InputValidation.Clean(input.Location);
+        target.EmploymentType = input.EmploymentType;
+        target.WorkArrangement = input.WorkArrangement;
+        target.PayMin = input.PayMin;
+        target.PayMax = input.PayMax;
+        target.PayPeriod = input.PayMin is null && input.PayMax is null ? null : input.PayPeriod;
+        target.PayCurrency = input.PayMin is null && input.PayMax is null ? null : InputValidation.Clean(input.PayCurrency)?.ToUpperInvariant() ?? "USD";
+        target.Status = input.Status;
+        target.DateApplied = input.DateApplied;
+        target.FollowUpDate = input.FollowUpDate;
+        target.Notes = InputValidation.Clean(input.Notes);
+    }
+
+    /// <summary>The workflow position of a status, as an expression EF can turn into a SQL CASE.</summary>
+    private static readonly Expression<Func<JobApplication, int>> StatusRank = a =>
+        a.Status == ApplicationStatus.Saved ? 0
+        : a.Status == ApplicationStatus.Applied ? 1
+        : a.Status == ApplicationStatus.Screening ? 2
+        : a.Status == ApplicationStatus.Interviewing ? 3
+        : a.Status == ApplicationStatus.Offer ? 4
+        : a.Status == ApplicationStatus.Accepted ? 5
+        : a.Status == ApplicationStatus.Rejected ? 6
+        : a.Status == ApplicationStatus.Withdrawn ? 7
+        : 8;
+
+    private static IEnumerable<string> SearchTerms(string? search) =>
+        (search ?? "")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.Length > 100 ? t[..100] : t)
+            .Take(5);
+
+    private static IOrderedQueryable<JobApplication> Order(IQueryable<JobApplication> items, ApplicationSort sort, bool descending) => (sort, descending) switch
+    {
+        (ApplicationSort.Company, false) => items.OrderBy(a => a.Company).ThenBy(a => a.Id),
+        (ApplicationSort.Company, true) => items.OrderByDescending(a => a.Company).ThenBy(a => a.Id),
+        (ApplicationSort.Title, false) => items.OrderBy(a => a.JobTitle).ThenBy(a => a.Id),
+        (ApplicationSort.Title, true) => items.OrderByDescending(a => a.JobTitle).ThenBy(a => a.Id),
+        // Status is stored by name, so sort by workflow position instead of alphabetically.
+        (ApplicationSort.Status, false) => items.OrderBy(StatusRank).ThenBy(a => a.Id),
+        (ApplicationSort.Status, true) => items.OrderByDescending(StatusRank).ThenBy(a => a.Id),
+        // Applications that were never applied to (no date) always come last.
+        (ApplicationSort.DateApplied, false) => items.OrderBy(a => a.DateApplied == null).ThenBy(a => a.DateApplied).ThenBy(a => a.Id),
+        (ApplicationSort.DateApplied, true) => items.OrderBy(a => a.DateApplied == null).ThenByDescending(a => a.DateApplied).ThenBy(a => a.Id),
+        (ApplicationSort.FollowUp, false) => items.OrderBy(a => a.FollowUpDate == null).ThenBy(a => a.FollowUpDate).ThenBy(a => a.Id),
+        (ApplicationSort.FollowUp, true) => items.OrderBy(a => a.FollowUpDate == null).ThenByDescending(a => a.FollowUpDate).ThenBy(a => a.Id),
+        (_, false) => items.OrderBy(a => a.UpdatedAt).ThenBy(a => a.Id),
+        _ => items.OrderByDescending(a => a.UpdatedAt).ThenBy(a => a.Id),
+    };
+}

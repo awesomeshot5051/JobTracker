@@ -1,0 +1,16 @@
+@page
+@model JobTracker.Web.Pages.Applications.DeleteModel
+@{
+    ViewData["Title"] = "Delete application";
+}
+<section class="card card-narrow">
+    <h1>Delete application</h1>
+    <p>Delete <strong>@Model.Application!.Company</strong>, @Model.Application.JobTitle, with its @Model.Application.Contacts.Count contact(s) and @Model.Application.Interactions.Count timeline entries? This cannot be undone.</p>
+    <form method="post">
+        <input type="hidden" name="id" value="@Model.Application.Id" />
+        <div class="actions actions-start">
+            <button type="submit" class="btn btn-primary">Delete</button>
+            <a class="btn" href="/Applications/Details?id=@Model.Application.Id">Cancel</a>
+        </div>
+    </form>
+</section>
