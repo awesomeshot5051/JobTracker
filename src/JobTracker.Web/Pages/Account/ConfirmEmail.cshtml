@@ -1,0 +1,19 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.Account.ConfirmEmailModel
+@{
+    ViewData["Title"] = "Confirm email";
+}
+<section class="card card-narrow">
+    <h1>Confirm email</h1>
+    @if (Model.Succeeded)
+    {
+        <p>Thank you. Your email address is confirmed.</p>
+        <p><a class="btn btn-primary" href="/Account/Login">Sign in</a></p>
+    }
+    else
+    {
+        <p>This confirmation link is invalid or has expired.</p>
+        <p><a href="/Account/ResendConfirmation">Request a new link</a></p>
+    }
+</section>

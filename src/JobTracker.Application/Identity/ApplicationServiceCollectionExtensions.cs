@@ -1,0 +1,98 @@
+using JobTracker.Application.Email;
+using JobTracker.Application.Options;
+using JobTracker.Data;
+using JobTracker.Data.Identity;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Resend;
+
+namespace JobTracker.Application.Identity;
+
+public static class ApplicationServiceCollectionExtensions
+{
+    /// <summary>Configures ASP.NET Core Identity: hashing defaults, lockout, confirmed email, secure cookies.</summary>
+    public static IServiceCollection AddJobTrackerIdentity(this IServiceCollection services)
+    {
+        services.AddAuthentication(o =>
+            {
+                o.DefaultScheme = IdentityConstants.ApplicationScheme;
+                o.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+            })
+            .AddIdentityCookies();
+
+        services.AddIdentityCore<ApplicationUser>(o =>
+            {
+                o.User.RequireUniqueEmail = true;
+                o.SignIn.RequireConfirmedEmail = true;
+                o.Password.RequiredLength = 12;
+                o.Password.RequireDigit = false;
+                o.Password.RequireLowercase = false;
+                o.Password.RequireUppercase = false;
+                o.Password.RequireNonAlphanumeric = false;
+                o.Lockout.AllowedForNewUsers = true;
+                o.Lockout.MaxFailedAccessAttempts = 5;
+                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
+
+        services.ConfigureApplicationCookie(o =>
+        {
+            o.LoginPath = "/Account/Login";
+            o.LogoutPath = "/Account/Logout";
+            o.AccessDeniedPath = "/Account/AccessDenied";
+            o.Cookie.HttpOnly = true;
+            o.Cookie.SameSite = SameSiteMode.Lax;
+            o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            o.ExpireTimeSpan = TimeSpan.FromDays(7);
+            o.SlidingExpiration = true;
+        });
+
+        services.AddScoped<IEmailSender<ApplicationUser>, AppEmailSender>();
+        services.AddScoped<AppEmailSender>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers Resend when "Resend:ApiKey" is configured. Without a key the console transport is used in
+    /// Development only; any other environment fails at startup instead of silently dropping mail.
+    /// </summary>
+    public static IServiceCollection AddJobTrackerEmail(
+        this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        var apiKey = configuration["Resend:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            services.AddResend(o => o.ApiToken = apiKey);
+            services.AddTransient<IEmailTransport, ResendEmailTransport>();
+        }
+        else if (environment.IsDevelopment())
+        {
+            services.AddSingleton<IEmailTransport, DevConsoleEmailTransport>();
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                "Resend:ApiKey is not configured. Set it with user-secrets or the Resend__ApiKey environment variable.");
+        }
+
+        return services;
+    }
+
+    public static IServiceCollection AddJobTrackerRegistration(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<RegistrationOptions>(configuration.GetSection(RegistrationOptions.SectionName));
+        return services;
+    }
+}

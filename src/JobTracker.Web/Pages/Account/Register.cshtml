@@ -1,0 +1,30 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create account";
+}
+<section class="card card-narrow">
+    <h1>Create your account</h1>
+    <form method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+        <div class="field">
+            <label asp-for="Input.Email">Email</label>
+            <input asp-for="Input.Email" type="email" autocomplete="email" required maxlength="254" />
+            <span asp-validation-for="Input.Email" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.Password">Password</label>
+            <input asp-for="Input.Password" type="password" autocomplete="new-password" required minlength="12" maxlength="128" aria-describedby="pw-hint" />
+            <span id="pw-hint" class="hint">At least 12 characters. A long passphrase works well.</span>
+            <span asp-validation-for="Input.Password" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.ConfirmPassword">Confirm password</label>
+            <input asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" required maxlength="128" />
+            <span asp-validation-for="Input.ConfirmPassword" class="field-error"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Create account</button>
+    </form>
+    <p class="muted">Already have an account? <a href="/Account/Login">Sign in</a></p>
+</section>

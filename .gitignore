@@ -1,0 +1,35 @@
+# Build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+
+# IDE
+.vs/
+.idea/
+.vscode/
+
+# Secrets and local configuration (never commit these)
+secrets.json
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.Production.json
+appsettings.Development.json
+*.pfx
+*.pem
+*.key
+
+# Local data and logs
+*.log
+dev-mail/
+keys/
+.claude/
+Directory.Build.local.props
+
+# Local env files and generated SQL (never commit)
+*.env
+migrate.sql
+upgrade.sql

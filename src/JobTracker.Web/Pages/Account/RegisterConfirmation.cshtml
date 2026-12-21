@@ -1,0 +1,11 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.Account.RegisterConfirmationModel
+@{
+    ViewData["Title"] = "Check your email";
+}
+<section class="card card-narrow">
+    <h1>Check your email</h1>
+    <p>If the address can be used, we sent a message with a link to confirm it. Open the link, then sign in.</p>
+    <p class="muted">Nothing arrived? Check your spam folder or <a href="/Account/ResendConfirmation">request a new link</a>.</p>
+</section>

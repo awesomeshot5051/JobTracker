@@ -1,0 +1,23 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.IndexModel
+@{
+    ViewData["Title"] = "Home";
+}
+<section class="hero">
+    <h1 class="hero-title">JobTracker</h1>
+    <div class="hero-box">
+        <p>Track every job application in one place. Keep your applications, contacts, and follow-ups together and private to you.</p>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <p>You are signed in. Your dashboard arrives in a later release.</p>
+        }
+        else
+        {
+            <p class="actions">
+                <a class="btn btn-primary" href="/Account/Register">Create account</a>
+                <a class="btn" href="/Account/Login">Sign in</a>
+            </p>
+        }
+    </div>
+</section>

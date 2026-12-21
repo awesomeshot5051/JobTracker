@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JobTracker.Application/JobTracker.Application.csproj" />
+    <Project Path="src/JobTracker.Data/JobTracker.Data.csproj" />
+    <Project Path="src/JobTracker.Web/JobTracker.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JobTracker.Tests/JobTracker.Tests.csproj" />
+  </Folder>
+</Solution>

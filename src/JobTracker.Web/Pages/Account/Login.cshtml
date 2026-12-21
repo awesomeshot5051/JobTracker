@@ -1,0 +1,31 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+<section class="card card-narrow">
+    <h1>Sign in</h1>
+    <form method="post" novalidate>
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+        <div class="field">
+            <label asp-for="Input.Email">Email</label>
+            <input asp-for="Input.Email" type="email" autocomplete="username" required maxlength="254" />
+        </div>
+        <div class="field">
+            <label asp-for="Input.Password">Password</label>
+            <input asp-for="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
+        </div>
+        <div class="field field-check">
+            <input asp-for="Input.RememberMe" type="checkbox" />
+            <label asp-for="Input.RememberMe">Keep me signed in on this device</label>
+        </div>
+        <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+    <p class="muted">
+        <a href="/Account/ForgotPassword">Forgot your password?</a><br />
+        <a href="/Account/ResendConfirmation">Resend confirmation email</a><br />
+        New here? <a href="/Account/Register">Create an account</a>
+    </p>
+</section>

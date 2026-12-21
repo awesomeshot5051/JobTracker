@@ -1,0 +1,24 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.Account.ResendConfirmationModel
+@{
+    ViewData["Title"] = "Resend confirmation";
+}
+<section class="card card-narrow">
+    <h1>Resend confirmation email</h1>
+    @if (Model.Sent)
+    {
+        <p>If that address has an account waiting for confirmation, we sent a new link.</p>
+    }
+    else
+    {
+        <form method="post" novalidate>
+            <div class="field">
+                <label asp-for="Input.Email">Email</label>
+                <input asp-for="Input.Email" type="email" autocomplete="email" required maxlength="254" />
+                <span asp-validation-for="Input.Email" class="field-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Send link</button>
+        </form>
+    }
+</section>

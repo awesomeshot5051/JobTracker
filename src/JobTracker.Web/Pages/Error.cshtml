@@ -1,0 +1,19 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.ErrorModel
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+<section class="card">
+    <h1>@(Model.HttpStatus == 404 ? "Page not found" : "Something went wrong")</h1>
+    <p>
+        @(Model.HttpStatus == 404
+            ? "We could not find that page."
+            : "An unexpected error occurred. Please try again. If it keeps happening, tell the site owner.")
+    </p>
+    @if (!string.IsNullOrEmpty(Model.RequestId))
+    {
+        <p class="muted">Reference: <code>@Model.RequestId</code></p>
+    }
+    <p><a class="btn" href="/">Back to home</a></p>
+</section>

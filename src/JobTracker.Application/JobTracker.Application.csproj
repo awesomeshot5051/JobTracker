@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Resend" />
+    <ProjectReference Include="..\JobTracker.Data\JobTracker.Data.csproj" />
+  </ItemGroup>
+</Project>
