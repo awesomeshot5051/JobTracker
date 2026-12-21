@@ -48,17 +48,73 @@ public sealed class UnitTests
         Assert.DoesNotMatch(new Regex(@"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\("), text);
     }
 
+    private static readonly string[] TextExtensions =
+        [".cs", ".cshtml", ".css", ".js", ".json", ".md", ".yml", ".yaml", ".sql", ".sh", ".example", ".csproj", ".props", ".txt"];
+
+    private static readonly string[] TextFileNames = ["Dockerfile", ".gitignore", ".editorconfig", "LICENSE"];
+
+    private static bool IsGenerated(string path) =>
+        path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+        || path.Contains($"{Path.DirectorySeparatorChar}artifacts{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+        || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+        || path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+        || path.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+
+    private static bool IsTextFile(string path) =>
+        Array.IndexOf(TextExtensions, Path.GetExtension(path)) >= 0 || Array.IndexOf(TextFileNames, Path.GetFileName(path)) >= 0;
+
     [Fact]
     public void No_source_file_contains_an_em_dash()
     {
-        var root = RepoRoot();
-        var offenders = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                        && !f.Contains($"{Path.DirectorySeparatorChar}artifacts{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => Path.GetExtension(f) is ".cs" or ".cshtml" or ".css" or ".js" or ".json" or ".md" or ".yml" or ".yaml")
+        var offenders = Directory.EnumerateFiles(RepoRoot(), "*", SearchOption.AllDirectories)
+            .Where(f => !IsGenerated(f) && IsTextFile(f))
             .Where(f => File.ReadAllText(f).Contains('\u2014', StringComparison.Ordinal))
             .ToList();
         Assert.Empty(offenders);
+    }
+
+    /// <summary>Files git tracks (or would add) must never be secrets: env files, keys, certificates, or saved recovery codes.</summary>
+    [Fact]
+    public void Tracked_files_contain_no_secrets_or_recovery_codes()
+    {
+        var root = RepoRoot();
+        var start = new System.Diagnostics.ProcessStartInfo("git", "ls-files --cached --others --exclude-standard")
+        {
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        };
+        string[] files;
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(start)!;
+            files = process.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            process.WaitForExit();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return; // git is not installed here, so there is nothing to check against.
+        }
+
+        var forbiddenNames = new Regex(@"(^|/)\.env(\.[^/]*)?$|\.(pfx|pem|key|p12)$|(^|/)secrets\.json$|RAPI", RegexOptions.IgnoreCase);
+        var codeLine = new Regex(@"^\s*[a-z0-9]{5}-[a-z0-9]{5}\s*$", RegexOptions.IgnoreCase);
+        var problems = new List<string>();
+        foreach (var file in files.Where(f => !f.EndsWith(".example", StringComparison.Ordinal)))
+        {
+            if (forbiddenNames.IsMatch(file))
+            {
+                problems.Add($"{file}: looks like a secret file");
+                continue;
+            }
+
+            var full = Path.Combine(root, file);
+            if (File.Exists(full) && IsTextFile(full) && File.ReadLines(full).Count(l => codeLine.IsMatch(l)) >= 3)
+            {
+                problems.Add($"{file}: looks like saved recovery codes");
+            }
+        }
+
+        Assert.Empty(problems);
     }
 
     // Build output lives outside the repo, so locate the repo from this source file's own path.

@@ -1,0 +1,7 @@
+# Caddy in front of JobTracker. Caddy gets and renews the HTTPS certificate by itself.
+jobs.example.com {
+    request_body {
+        max_size 3MB
+    }
+    reverse_proxy 127.0.0.1:8080
+}

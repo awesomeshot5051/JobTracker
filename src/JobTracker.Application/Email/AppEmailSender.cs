@@ -11,24 +11,24 @@ namespace JobTracker.Application.Email;
 /// </summary>
 public sealed partial class AppEmailSender(IEmailTransport transport, ILogger<AppEmailSender> logger) : IEmailSender<ApplicationUser>
 {
-    public Task SendConfirmationLinkAsync(ApplicationUser user, string email, string confirmationLink) =>
-        Send(email,
+    public async Task SendConfirmationLinkAsync(ApplicationUser user, string email, string confirmationLink) =>
+        await Send(email,
             "Confirm your JobTracker email",
             "Welcome to JobTracker. Confirm your email address to finish creating your account.",
             "Confirm email",
             confirmationLink,
             "If you did not create this account you can ignore this message.");
 
-    public Task SendPasswordResetLinkAsync(ApplicationUser user, string email, string resetLink) =>
-        Send(email,
+    public async Task SendPasswordResetLinkAsync(ApplicationUser user, string email, string resetLink) =>
+        await Send(email,
             "Reset your JobTracker password",
             "We received a request to reset your password.",
             "Reset password",
             resetLink,
             "If you did not ask for this you can ignore this message. Your password will not change.");
 
-    public Task SendPasswordResetCodeAsync(ApplicationUser user, string email, string resetCode) =>
-        Send(email,
+    public async Task SendPasswordResetCodeAsync(ApplicationUser user, string email, string resetCode) =>
+        await Send(email,
             "Your JobTracker password reset code",
             $"Your password reset code is: {resetCode}",
             null,
@@ -39,8 +39,8 @@ public sealed partial class AppEmailSender(IEmailTransport transport, ILogger<Ap
     /// Sent when someone tries to register an email that already has an account. The sign-up page looks
     /// identical either way, so the page itself never reveals whether an account exists.
     /// </summary>
-    public Task SendAlreadyRegisteredAsync(string email, string signInUrl, string resetUrl) =>
-        Send(email,
+    public async Task SendAlreadyRegisteredAsync(string email, string signInUrl, string resetUrl) =>
+        await Send(email,
             "Someone tried to sign up with your email",
             $"Someone tried to create a JobTracker account with this email address, but you already have one. " +
             $"Sign in at {signInUrl} or reset your password at {resetUrl}.",
@@ -49,31 +49,16 @@ public sealed partial class AppEmailSender(IEmailTransport transport, ILogger<Ap
             "If this was not you, no action is needed.");
 
     /// <summary>Tells the account owner that a sign-in factor was added or changed, so a takeover cannot go unnoticed.</summary>
-    public async Task SendSecurityNoticeAsync(string email, string change)
-    {
-        // A courtesy notice must never break the action it describes (the change has already happened).
-        try
-        {
-            await Send(email,
-                "Security change on your JobTracker account",
-                $"A change was made to your account: {change}",
-                null,
-                null,
-                "If this was you, no action is needed. If it was not, reset your password right away and review your security settings.");
-        }
-#pragma warning disable CA1031
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogNoticeFailed(logger, ex);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A security notice email could not be sent")]
-    private static partial void LogNoticeFailed(ILogger logger, Exception exception);
+    public async Task SendSecurityNoticeAsync(string email, string change) =>
+        await Send(email,
+            "Security change on your JobTracker account",
+            $"A change was made to your account: {change}",
+            null,
+            null,
+            "If this was you, no action is needed. If it was not, reset your password right away and review your security settings.");
 
     /// <summary>The emailed confirmation step for deleting an account that has no password to re-enter.</summary>
-    public Task SendAccountDeletionLinkAsync(string email, string deletionLink) =>
+    public Task<bool> SendAccountDeletionLinkAsync(string email, string deletionLink) =>
         Send(email,
             "Confirm deleting your JobTracker account",
             "Someone asked to permanently delete your JobTracker account and all of its data.",
@@ -81,7 +66,7 @@ public sealed partial class AppEmailSender(IEmailTransport transport, ILogger<Ap
             deletionLink,
             "If this was not you, do not open the link. Your account is safe and nothing was deleted.");
 
-    private Task Send(string to, string subject, string intro, string? buttonText, string? link, string footer)
+    private async Task<bool> Send(string to, string subject, string intro, string? buttonText, string? link, string footer)
     {
         var textBody = link is null
             ? $"{intro}\n\n{footer}\n"
@@ -94,6 +79,26 @@ public sealed partial class AppEmailSender(IEmailTransport transport, ILogger<Ap
                   + $"<p>If the button does not work, copy this address into your browser:<br>{WebUtility.HtmlEncode(link)}</p>")
             + "<p>" + WebUtility.HtmlEncode(footer) + "</p>";
 
-        return transport.SendAsync(new EmailMessageContent(to, subject, htmlBody, textBody));
+        // A mail outage must not turn sign up, password reset, or a finished action into an error page. The failure is
+        // logged (subject only, never the address or links) and the user can ask for the email again.
+        try
+        {
+            await transport.SendAsync(new EmailMessageContent(to, subject, htmlBody, textBody));
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+#pragma warning disable CA1031
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogSendFailed(logger, ex, subject);
+            return false;
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Email could not be sent: {Subject}")]
+    private static partial void LogSendFailed(ILogger logger, Exception exception, string subject);
 }

@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+artifacts/
+.git/
+.github/
+.vs/
+.idea/
+tests/
+docs/
+*.md
+.env
+.env.*
+*.env
+Directory.Build.local.props
+migrate.sql
+upgrade.sql
+**/appsettings.Development.json

@@ -33,3 +33,13 @@ Directory.Build.local.props
 *.env
 migrate.sql
 upgrade.sql
+
+.env.providers
+
+deploy/cloudflared/
+
+# Recovery codes and similar files people save next to the code (never commit)
+RecovCodes*.txt
+*recovery*codes*
+*recoverycodes*
+*.codes

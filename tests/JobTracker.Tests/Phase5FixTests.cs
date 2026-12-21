@@ -133,6 +133,25 @@ public sealed class Phase5FixTests(MariaDbFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task If_the_deletion_email_cannot_be_sent_the_user_is_told_instead_of_waiting()
+    {
+        var email = $"user-{Guid.NewGuid():N}@example.test";
+        _provider.Email = email;
+        using var client = _factory.CreateBrowser();
+        await RunProviderFlowAsync(client);
+        await EnrollAuthenticatorAsync(client);
+
+        _factory.Mail.FailSends = true;
+        var response = await FormHelper.PostFormAsync(client, "/Account/Manage/DeleteAccount?handler=SendLink", new Dictionary<string, string>(), tokenFromPath: "/Account/Manage/DeleteAccount");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("could not send the email", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("We emailed you a link", html, StringComparison.Ordinal);
+        Assert.Equal(1, await CountUsersAsync(email));
+    }
+
+    [Fact]
     public async Task A_deletion_token_for_one_account_does_not_work_for_another()
     {
         var emailA = $"user-{Guid.NewGuid():N}@example.test";
@@ -197,6 +216,34 @@ public sealed class Phase5FixTests(MariaDbFixture db) : IAsyncLifetime
             form.Add(new ByteArrayContent(content), "file", "jobs.csv");
             return await client.PostAsync("/Applications/Import", form);
         }
+    }
+
+    [Fact]
+    public async Task A_mail_outage_does_not_break_sign_up_and_the_user_can_ask_again()
+    {
+        var email = $"user-{Guid.NewGuid():N}@example.test";
+        using var client = _factory.CreateBrowser();
+        _factory.Mail.FailSends = true;
+
+        var register = await FormHelper.PostFormAsync(client, "/Account/Register", new Dictionary<string, string>
+        {
+            ["Input.Email"] = email,
+            ["Input.Password"] = TestUsers.Password,
+            ["Input.ConfirmPassword"] = TestUsers.Password,
+        });
+        Assert.Equal(HttpStatusCode.Redirect, register.StatusCode);
+        Assert.Equal("/Account/RegisterConfirmation", PathOf(register));
+        Assert.Equal(1, await CountUsersAsync(email));
+        Assert.DoesNotContain(_factory.Mail.Sent, m => m.To == email);
+
+        // Forgot password and resend behave the same way: no error, same page.
+        var forgot = await FormHelper.PostFormAsync(client, "/Account/ForgotPassword", new Dictionary<string, string> { ["Input.Email"] = email });
+        Assert.Equal(HttpStatusCode.OK, forgot.StatusCode);
+
+        _factory.Mail.FailSends = false;
+        var resend = await FormHelper.PostFormAsync(client, "/Account/ResendConfirmation", new Dictionary<string, string> { ["Input.Email"] = email });
+        Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
+        Assert.Contains(_factory.Mail.Sent, m => m.To == email && m.Subject.Contains("Confirm", StringComparison.Ordinal));
     }
 
     private static async Task RunProviderFlowAsync(HttpClient client)

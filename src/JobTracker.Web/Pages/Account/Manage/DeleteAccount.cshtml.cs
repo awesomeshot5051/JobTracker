@@ -69,7 +69,11 @@ public partial class DeleteAccountModel(
                 pageHandler: null,
                 values: new { token = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token)) },
                 protocol: Request.Scheme)!;
-            await emailSender.SendAccountDeletionLinkAsync(address, link);
+            if (!await emailSender.SendAccountDeletionLinkAsync(address, link))
+            {
+                ModelState.AddModelError(string.Empty, "We could not send the email just now. Please try again in a few minutes.");
+                return Page();
+            }
         }
 
         LinkSent = true;
@@ -119,19 +123,10 @@ public partial class DeleteAccountModel(
         await signInManager.SignOutAsync();
         LogDeleted(logger, userId);
 
-        // The account is already gone, so a mail problem must not turn this into an error page.
-        try
+        // The account is already gone. (A mail problem is logged and ignored by the sender.)
+        if (email is not null && emailThrottle.TryAcquire(email))
         {
-            if (email is not null && emailThrottle.TryAcquire(email))
-            {
-                await emailSender.SendSecurityNoticeAsync(email, "your account and all of its data were deleted.");
-            }
-        }
-#pragma warning disable CA1031 // Any failure to send the courtesy notice is logged and ignored.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogNoticeFailed(logger, ex, userId);
+            await emailSender.SendSecurityNoticeAsync(email, "your account and all of its data were deleted.");
         }
 
         return RedirectToPage("/Account/Deleted");
@@ -157,9 +152,6 @@ public partial class DeleteAccountModel(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} deleted their account")]
     private static partial void LogDeleted(ILogger logger, string userId);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not send the account deleted notice for user {UserId}")]
-    private static partial void LogNoticeFailed(ILogger logger, Exception exception, string userId);
 
     public sealed class InputModel
     {

@@ -1,0 +1,16 @@
+# Adds a Cloudflare tunnel to the main compose file:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.cloudflared.yml up -d
+#
+# Put the tunnel credentials file at deploy/cloudflared/credentials.json and a config.yml next to it
+# (start from deploy/cloudflared-config.example.yml). Both are ignored by git. The tunnel only needs to reach the web container.
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./deploy/cloudflared:/etc/cloudflared:ro
+    depends_on:
+      - web
+    networks: [frontend]

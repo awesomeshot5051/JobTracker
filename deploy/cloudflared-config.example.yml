@@ -1,0 +1,17 @@
+# Cloudflare Tunnel: publishes JobTracker without opening any inbound port on your network.
+# Create the tunnel and DNS record in the Cloudflare dashboard (Zero Trust, Networks, Tunnels), or with the
+# cloudflared CLI, then point the public hostname at the app. Replace the tunnel id and hostname.
+#
+# If cloudflared runs in the same Docker network as the web container (see docker-compose.cloudflared.yml),
+# the service address is http://web:8080. If it runs on the host, use http://127.0.0.1:8080.
+
+tunnel: 00000000-0000-0000-0000-000000000000
+credentials-file: /etc/cloudflared/credentials.json
+
+ingress:
+  - hostname: jobs.example.com
+    service: http://web:8080
+    originRequest:
+      # Pass the public host name through so links in emails and passkeys use it.
+      httpHostHeader: jobs.example.com
+  - service: http_status:404

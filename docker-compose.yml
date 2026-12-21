@@ -1,0 +1,90 @@
+# JobTracker with its own MariaDB, for local use and small deployments.
+#
+#   cp .env.example .env        # then edit the values
+#   docker compose up -d --build
+#   docker compose --profile tools run --rm migrate     # create the tables (first start and after updates)
+#
+# The database is only on a private Docker network: no port is published, so nothing outside this
+# compose project can reach it. The web app is published on 127.0.0.1 only. Put a reverse proxy or a
+# Cloudflare tunnel in front of it for public access (see docs/deployment.md).
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: jobtracker
+      # Created by the image on first start. The migration user needs schema rights, the app user does not (see scripts/db-users.sql).
+      MARIADB_USER: jobtracker_migrate
+      MARIADB_PASSWORD: ${DB_MIGRATE_PASSWORD:?set DB_MIGRATE_PASSWORD in .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./scripts/db-users.sh:/docker-entrypoint-initdb.d/10-app-user.sh:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Runtime: "Server=db;Port=3306;Database=jobtracker;Uid=jobtracker_app;Pwd=${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env};SslMode=Disabled;"
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:?set EMAIL_FROM_ADDRESS in .env}
+      Email__FromName: ${EMAIL_FROM_NAME:-JobTracker}
+      Resend__ApiKey: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
+      Registration__Enabled: ${REGISTRATION_ENABLED:-true}
+      AllowedHosts: ${ALLOWED_HOSTS:-*}
+      # Trust forwarded headers only from the front network below (where the tunnel or proxy sits), never from the internet.
+      # Note: connections to the published 127.0.0.1 port also arrive from this network (Docker NAT), so a user logged in to the
+      # Docker host itself could forge a client address. That matters only on a machine with untrusted local users.
+      ReverseProxy__KnownNetworks__0: 172.28.0.0/24
+    env_file:
+      - path: .env.providers
+        required: false
+    volumes:
+      - keys:/var/lib/jobtracker/keys
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    networks: [backend, frontend]
+
+  # One-shot tool: applies any SQL scripts in db/ that the database does not have yet. It runs only on request.
+  migrate:
+    image: mariadb:11.4
+    profiles: [tools]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: jobtracker
+      DB_USER: jobtracker_migrate
+      DB_PASSWORD: ${DB_MIGRATE_PASSWORD:?set DB_MIGRATE_PASSWORD in .env}
+    volumes:
+      - ./db:/db:ro
+      - ./scripts/apply-migrations.sh:/apply-migrations.sh:ro
+    entrypoint: ["bash", "/apply-migrations.sh", "/db"]
+    networks: [backend]
+
+networks:
+  # No outside access: the database lives here.
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.1.0/24
+  frontend:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  db-data:
+  keys:

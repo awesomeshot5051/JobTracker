@@ -84,7 +84,14 @@ app.MapPasskeyEndpoints();
 app.MapHealthChecks("/healthz", new() { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/healthz/ready", new() { Predicate = r => r.Tags.Contains("ready") }).AllowAnonymous();
 
+// Local development helper: "dotnet run --project src/JobTracker.Web -- --seed-demo" (see README).
+if (args.Contains("--seed-demo", StringComparer.Ordinal))
+{
+    return await DemoDataSeeder.RunAsync(app.Services, app.Environment, Console.Out);
+}
+
 await app.RunAsync();
+return 0;
 
 /// <summary>Exposed so integration tests can use WebApplicationFactory.</summary>
 public partial class Program;

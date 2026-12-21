@@ -15,6 +15,16 @@ public static class DataServiceCollectionExtensions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
+        // Fail at startup with a clear message instead of on the first request.
+        try
+        {
+            _ = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(connectionString);
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException)
+        {
+            throw new InvalidOperationException("ConnectionStrings:Runtime is not a valid MySQL/MariaDB connection string: " + ex.Message, ex);
+        }
+
         // The DbContext reads the Identity schema version from IdentityOptions, so this must be
         // identical at runtime and at design time (see DesignTimeDbContextFactory).
         services.Configure<IdentityOptions>(o =>
