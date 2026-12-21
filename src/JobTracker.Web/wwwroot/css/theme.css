@@ -79,6 +79,7 @@ html[data-theme="dark"] {
   --color-hero-via: #0a0f1a;
   --color-hero-to: #001f33;
   --text-glow: 0 0 15px #00bfff;
+  --color-qr-bg: #ffffff;
 }
 
 html[data-theme="light"] {

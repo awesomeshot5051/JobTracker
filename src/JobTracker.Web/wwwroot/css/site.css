@@ -190,8 +190,15 @@ code { font-family: var(--font-mono); }
 .btn-primary:hover { background: var(--color-accent); color: var(--color-accent-contrast); filter: brightness(1.1); }
 .btn-link { border-color: transparent; color: var(--color-link); padding-left: 0; padding-right: 0; }
 .btn-link:hover { background: transparent; color: var(--color-link-hover); }
+.actions-start { justify-content: flex-start; }
 .actions { display: flex; gap: var(--space-3); flex-wrap: wrap; justify-content: center; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Authenticator QR code: always dark on light so phone cameras can read it in either theme. */
+.qr { display: inline-block; padding: var(--space-3); background: var(--color-qr-bg); border-radius: var(--radius-md); margin: var(--space-3) 0; }
+.qr svg { display: block; width: 12rem; height: 12rem; }
+.codes { columns: 2; list-style: none; padding: 0; font-size: 1.1rem; }
+.codes li { padding: var(--space-1) 0; }

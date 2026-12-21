@@ -2,6 +2,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Resend" />
+    <PackageReference Include="QRCoder" />
     <ProjectReference Include="..\JobTracker.Data\JobTracker.Data.csproj" />
   </ItemGroup>
 </Project>

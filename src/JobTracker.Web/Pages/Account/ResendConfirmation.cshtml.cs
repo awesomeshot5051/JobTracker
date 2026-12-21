@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using JobTracker.Application.Email;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,9 +10,11 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace JobTracker.Web.Pages.Account;
 
+[EnableRateLimiting(JobTracker.Web.Infrastructure.WebHardeningExtensions.AuthPolicy)]
 public class ResendConfirmationModel(
     UserManager<ApplicationUser> userManager,
-    IEmailSender<ApplicationUser> emailSender) : PageModel
+    IEmailSender<ApplicationUser> emailSender,
+    IEmailThrottle emailThrottle) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -29,7 +33,7 @@ public class ResendConfirmationModel(
         }
 
         var user = await userManager.FindByEmailAsync(Input.Email);
-        if (user is not null && !await userManager.IsEmailConfirmedAsync(user))
+        if (user is not null && !await userManager.IsEmailConfirmedAsync(user) && emailThrottle.TryAcquire(Input.Email))
         {
             var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
             var link = Url.Page(

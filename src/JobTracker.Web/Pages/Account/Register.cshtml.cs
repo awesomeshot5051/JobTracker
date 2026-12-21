@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using JobTracker.Application.Email;
@@ -11,10 +12,12 @@ using Microsoft.Extensions.Options;
 
 namespace JobTracker.Web.Pages.Account;
 
+[EnableRateLimiting(JobTracker.Web.Infrastructure.WebHardeningExtensions.AuthPolicy)]
 public partial class RegisterModel(
     UserManager<ApplicationUser> userManager,
     IEmailSender<ApplicationUser> emailSender,
     AppEmailSender appEmailSender,
+    IEmailThrottle emailThrottle,
     IOptions<RegistrationOptions> registration,
     ILogger<RegisterModel> logger) : PageModel
 {
@@ -46,7 +49,11 @@ public partial class RegisterModel(
                 pageHandler: null,
                 values: new { userId = user.Id, code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token)) },
                 protocol: Request.Scheme)!;
-            await emailSender.SendConfirmationLinkAsync(user, Input.Email, link);
+            if (emailThrottle.TryAcquire(Input.Email))
+            {
+                await emailSender.SendConfirmationLinkAsync(user, Input.Email, link);
+            }
+
             LogCreated(logger, user.Id);
             return RedirectToPage("RegisterConfirmation");
         }
@@ -56,10 +63,14 @@ public partial class RegisterModel(
         if (duplicate)
         {
             // Do not reveal that the address is taken. Tell the owner by email and show the normal confirmation page.
-            await appEmailSender.SendAlreadyRegisteredAsync(
-                Input.Email,
-                Url.Page("/Account/Login", pageHandler: null, values: null, protocol: Request.Scheme)!,
-                Url.Page("/Account/ForgotPassword", pageHandler: null, values: null, protocol: Request.Scheme)!);
+            if (emailThrottle.TryAcquire(Input.Email))
+            {
+                await appEmailSender.SendAlreadyRegisteredAsync(
+                    Input.Email,
+                    Url.Page("/Account/Login", pageHandler: null, values: null, protocol: Request.Scheme)!,
+                    Url.Page("/Account/ForgotPassword", pageHandler: null, values: null, protocol: Request.Scheme)!);
+            }
+
             return RedirectToPage("RegisterConfirmation");
         }
 

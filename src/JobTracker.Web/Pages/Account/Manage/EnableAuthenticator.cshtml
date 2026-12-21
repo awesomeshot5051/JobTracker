@@ -1,0 +1,45 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@model JobTracker.Web.Pages.Account.Manage.EnableAuthenticatorModel
+@{
+    ViewData["Title"] = "Set up two-factor authentication";
+}
+<section class="card card-narrow">
+    @if (Model.RecoveryCodes is { Count: > 0 })
+    {
+        <h1>Two-factor authentication is on</h1>
+        <div class="alert" role="status">
+            <strong>Save these recovery codes now.</strong> Each works once if you lose your authenticator app.
+            They will not be shown again.
+        </div>
+        <ul class="codes">
+            @foreach (var code in Model.RecoveryCodes)
+            {
+                <li><code>@code</code></li>
+            }
+        </ul>
+        <p><a class="btn btn-primary" href="/Account/Manage">I saved my codes, continue</a></p>
+    }
+    else
+    {
+        <h1>Set up two-factor authentication</h1>
+        <p>This site requires a second step at sign in. Finish setup to use your account.</p>
+        <ol>
+            <li>Install an authenticator app on your phone (for example Aegis, Google Authenticator, Microsoft Authenticator, or 1Password).</li>
+            <li>Scan this QR code, or type the key into the app.
+                <div class="qr" role="img" aria-label="QR code for your authenticator app">@Html.Raw(Model.QrCodeSvg)</div>
+                <p>Key: <code>@Model.SharedKey</code></p>
+            </li>
+            <li>Enter the 6 digit code the app shows.</li>
+        </ol>
+        <form method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+            <div class="field">
+                <label asp-for="Input.Code">Verification code</label>
+                <input asp-for="Input.Code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="9" />
+                <span asp-validation-for="Input.Code" class="field-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Verify and turn on</button>
+        </form>
+    }
+</section>

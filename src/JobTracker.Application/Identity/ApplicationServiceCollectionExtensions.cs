@@ -1,8 +1,10 @@
 using JobTracker.Application.Email;
 using JobTracker.Application.Options;
+using JobTracker.Application.Security;
 using JobTracker.Data;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -37,6 +39,7 @@ public static class ApplicationServiceCollectionExtensions
                 o.Lockout.AllowedForNewUsers = true;
                 o.Lockout.MaxFailedAccessAttempts = 5;
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                o.Tokens.AuthenticatorIssuer = AuthenticatorSetup.Issuer;
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager()
@@ -53,6 +56,27 @@ public static class ApplicationServiceCollectionExtensions
             o.ExpireTimeSpan = TimeSpan.FromDays(7);
             o.SlidingExpiration = true;
         });
+
+        // Email links (confirmation, password reset) expire after a few hours.
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(3));
+
+        // Secure by default: every page needs a signed-in user whose session completed a second factor.
+        // Only endpoints that opt out explicitly ([AllowAnonymous], or plain [Authorize] for 2FA enrollment) differ.
+        services.AddSingleton<IAuthorizationHandler, TwoFactorHandler>();
+        services.AddAuthorization(o =>
+        {
+            o.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new TwoFactorRequirement())
+                .Build();
+        });
+
+        services.AddOptions<RateLimitOptions>()
+            .BindConfiguration(RateLimitOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IEmailThrottle, EmailThrottle>();
 
         services.AddScoped<IEmailSender<ApplicationUser>, AppEmailSender>();
         services.AddScoped<AppEmailSender>();

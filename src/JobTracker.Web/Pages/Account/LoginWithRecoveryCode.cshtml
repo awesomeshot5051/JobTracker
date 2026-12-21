@@ -1,0 +1,19 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.Account.LoginWithRecoveryCodeModel
+@{
+    ViewData["Title"] = "Recovery code sign in";
+}
+<section class="card card-narrow">
+    <h1>Sign in with a recovery code</h1>
+    <p>Enter one of your saved recovery codes. Each code works once.</p>
+    <form method="post" novalidate>
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+        <div class="field">
+            <label asp-for="Input.RecoveryCode">Recovery code</label>
+            <input asp-for="Input.RecoveryCode" type="text" autocomplete="off" required maxlength="32" autofocus />
+        </div>
+        <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+</section>

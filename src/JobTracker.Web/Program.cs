@@ -4,6 +4,7 @@ using JobTracker.Data;
 using JobTracker.Data.Extensions;
 using JobTracker.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,10 +22,15 @@ builder.Services.AddJobTrackerIdentity();
 builder.Services.AddJobTrackerEmail(builder.Configuration, builder.Environment);
 builder.Services.AddJobTrackerRegistration(builder.Configuration);
 
-builder.Services.AddAuthorization(o =>
+// Secure by default: the fallback policy (set in AddJobTrackerIdentity) requires a signed-in user whose session
+// completed a second factor. Pages opt out with [AllowAnonymous], or [Authorize] for the 2FA enrollment pages.
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, TwoFactorAuthorizationResultHandler>();
+builder.Services.AddJobTrackerDataProtection(builder.Configuration, builder.Environment);
+builder.Services.AddJobTrackerRateLimiting();
+builder.Services.AddHsts(o =>
 {
-    // Secure by default: every page and endpoint requires a signed-in user unless it opts out with [AllowAnonymous].
-    o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    o.MaxAge = TimeSpan.FromDays(365);
+    o.IncludeSubDomains = true;
 });
 
 builder.Services.AddRazorPages();
@@ -53,6 +59,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -64,6 +71,7 @@ app.UseStatusCodePagesWithReExecute("/Error", "?statusCode={0}");
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

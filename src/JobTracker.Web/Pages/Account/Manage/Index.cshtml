@@ -1,0 +1,40 @@
+@page
+@model JobTracker.Web.Pages.Account.Manage.IndexModel
+@{
+    ViewData["Title"] = "Security";
+}
+<section class="card">
+    <h1>Security</h1>
+    <p class="muted">Signed in as @Model.Email</p>
+
+    @if (Model.RecoveryCodes is { Count: > 0 })
+    {
+        <div class="alert" role="status">
+            <strong>Save these recovery codes now.</strong> Each works once if you lose your authenticator app.
+            They will not be shown again, and any older codes no longer work.
+        </div>
+        <ul class="codes">
+            @foreach (var code in Model.RecoveryCodes)
+            {
+                <li><code>@code</code></li>
+            }
+        </ul>
+    }
+
+    <h2>Two-factor authentication</h2>
+    <p>Required on this site. Authenticator app: <strong>on</strong>. Recovery codes left: <strong>@Model.RecoveryCodesLeft</strong>.</p>
+    @if (Model.RecoveryCodesLeft <= 2)
+    {
+        <p class="field-error">You are running low on recovery codes. Generate a new set.</p>
+    }
+
+    <div class="actions actions-start">
+        <form method="post" asp-page-handler="Regenerate">
+            <button type="submit" class="btn">Generate new recovery codes</button>
+        </form>
+        <form method="post" asp-page-handler="Reset">
+            <button type="submit" class="btn">Set up a new authenticator app</button>
+        </form>
+    </div>
+    <p class="hint">Setting up a new authenticator app replaces the old one, signs you out of other devices, and asks you to enroll again right away.</p>
+</section>

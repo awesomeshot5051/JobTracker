@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace JobTracker.Web.Pages.Account;
 
+[EnableRateLimiting(JobTracker.Web.Infrastructure.WebHardeningExtensions.AuthPolicy)]
 public class ConfirmEmailModel(UserManager<ApplicationUser> userManager) : PageModel
 {
     public bool Succeeded { get; private set; }

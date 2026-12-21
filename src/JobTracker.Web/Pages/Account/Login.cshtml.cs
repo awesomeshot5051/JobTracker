@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace JobTracker.Web.Pages.Account;
 
+[EnableRateLimiting(JobTracker.Web.Infrastructure.WebHardeningExtensions.AuthPolicy)]
 public partial class LoginModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,
@@ -41,6 +43,11 @@ public partial class LoginModel(
             {
                 LogSignedIn(logger, user.Id);
                 return LocalRedirect(SafeReturnUrl());
+            }
+
+            if (result.RequiresTwoFactor)
+            {
+                return RedirectToPage("LoginWith2fa", new { ReturnUrl = SafeReturnUrl(), Input.RememberMe });
             }
 
             if (result.IsLockedOut)

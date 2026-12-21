@@ -21,6 +21,7 @@
             <nav class="nav" aria-label="Main">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
+                    <a href="/Account/Manage">Security</a>
                     <form method="post" asp-page="/Account/Logout" class="inline-form">
                         <button type="submit" class="btn btn-link">Sign out</button>
                     </form>

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using JobTracker.Data.Identity;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace JobTracker.Web.Pages.Account;
 
+[EnableRateLimiting(JobTracker.Web.Infrastructure.WebHardeningExtensions.AuthPolicy)]
 public class ResetPasswordModel(UserManager<ApplicationUser> userManager) : PageModel
 {
     private const string InvalidLink = "This reset link is invalid or has expired. Request a new one.";
