@@ -79,7 +79,15 @@ public sealed partial class TwoFactorTests(MariaDbFixture db) : IAsyncLifetime
         var (client, _) = await PasswordSessionAsync();
         var response = await client.GetAsync("/Account/Manage");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/Account/Manage/EnableAuthenticator", response.Headers.Location!.OriginalString);
+        Assert.Equal("/Account/Manage/SecondFactor", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Enrolling_an_authenticator_emails_the_owner_a_security_notice()
+    {
+        var (client, email) = await PasswordSessionAsync();
+        await EnrollAsync(client);
+        Assert.Contains(_factory.Mail.Sent, m => m.To == email && m.Subject.Contains("Security change", StringComparison.Ordinal) && m.TextBody.Contains("authenticator", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -161,7 +169,7 @@ public sealed partial class TwoFactorTests(MariaDbFixture db) : IAsyncLifetime
 
         var after = await client.GetAsync("/Account/Manage");
         Assert.Equal(HttpStatusCode.Redirect, after.StatusCode);
-        Assert.Equal("/Account/Manage/EnableAuthenticator", after.Headers.Location!.OriginalString);
+        Assert.Equal("/Account/Manage/SecondFactor", after.Headers.Location!.OriginalString);
     }
 
     [Fact]

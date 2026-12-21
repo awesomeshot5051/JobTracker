@@ -1,0 +1,44 @@
+@page
+@model JobTracker.Web.Pages.Account.Manage.ExternalLoginsModel
+@{
+    ViewData["Title"] = "Linked accounts";
+}
+<section class="card">
+    <h1>Linked accounts</h1>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+    <p>Sign in with another account you already use. Linking never changes your data.</p>
+
+    @if (Model.CurrentLogins.Count > 0)
+    {
+        <h2>Linked</h2>
+        <ul class="list">
+            @foreach (var login in Model.CurrentLogins)
+            {
+                <li class="list-row">
+                    <span>@login.ProviderDisplayName</span>
+                    <form method="post" asp-page-handler="Remove" class="row-form">
+                        <input type="hidden" name="loginProvider" value="@login.LoginProvider" />
+                        <input type="hidden" name="providerKey" value="@login.ProviderKey" />
+                        <button type="submit" class="btn">Remove</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Model.AvailableProviders.Count > 0)
+    {
+        <h2>Add</h2>
+        <div class="actions actions-start">
+            @foreach (var scheme in Model.AvailableProviders)
+            {
+                <a class="btn" href="@Url.Page("ExternalLogins", "Link", new { provider = scheme.Name, token = Model.LinkToken })">Link @scheme.DisplayName</a>
+            }
+        </div>
+    }
+    else if (Model.CurrentLogins.Count == 0)
+    {
+        <p class="muted">No external sign-in providers are set up on this site.</p>
+    }
+    <p><a href="/Account/Manage">Back to security</a></p>
+</section>

@@ -1,0 +1,19 @@
+@using JobTracker.Data.Identity
+@using Microsoft.AspNetCore.Identity
+@model string?
+@inject SignInManager<ApplicationUser> SignInManager
+@{
+    var schemes = (await SignInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+}
+@if (schemes.Count > 0)
+{
+    <div class="providers">
+        <p class="muted">Or continue with</p>
+        <div class="actions">
+            @foreach (var scheme in schemes)
+            {
+                <a class="btn" href="@Url.Page("/Account/ExternalLogin", new { provider = scheme.Name, returnUrl = Model })">@scheme.DisplayName</a>
+            }
+        </div>
+    </div>
+}

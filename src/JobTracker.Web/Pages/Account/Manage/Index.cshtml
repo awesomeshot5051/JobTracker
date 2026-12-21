@@ -28,6 +28,8 @@
         <p class="field-error">You are running low on recovery codes. Generate a new set.</p>
     }
 
+    <p>Passkeys: <strong>@Model.PasskeyCount</strong>. <a href="/Account/Manage/Passkeys">Manage passkeys</a> | <a href="/Account/Manage/ExternalLogins">Linked accounts</a></p>
+
     <div class="actions actions-start">
         <form method="post" asp-page-handler="Regenerate">
             <button type="submit" class="btn">Generate new recovery codes</button>

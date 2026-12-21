@@ -18,7 +18,7 @@ if (string.IsNullOrWhiteSpace(runtimeConnection))
 }
 
 builder.Services.AddJobTrackerData(runtimeConnection);
-builder.Services.AddJobTrackerIdentity();
+builder.Services.AddJobTrackerIdentity(builder.Configuration);
 builder.Services.AddJobTrackerEmail(builder.Configuration, builder.Environment);
 builder.Services.AddJobTrackerRegistration(builder.Configuration);
 
@@ -76,6 +76,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages();
+app.MapPasskeyEndpoints();
 app.MapHealthChecks("/healthz", new() { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/healthz/ready", new() { Predicate = r => r.Tags.Contains("ready") }).AllowAnonymous();
 

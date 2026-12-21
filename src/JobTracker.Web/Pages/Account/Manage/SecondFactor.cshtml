@@ -1,0 +1,26 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@model JobTracker.Web.Pages.Account.Manage.SecondFactorModel
+@{
+    ViewData["Title"] = "Second step";
+}
+<section class="card card-narrow">
+    <h1>One more step</h1>
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+    @if (Model.HasPasskeys)
+    {
+        <p>This site needs a second step after your password. Verify with one of your passkeys.</p>
+        <form method="post" asp-page-handler="Passkey">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <partial name="_PasskeyButton" model='new JobTracker.Web.Infrastructure.PasskeyButtonModel("request", "Verify with a passkey")' />
+        </form>
+    }
+    else
+    {
+        <p>This site needs a second step after your password. Choose how you will do it. You will use it every time you sign in.</p>
+        <div class="actions actions-start">
+            <a class="btn btn-primary" href="/Account/Manage/EnableAuthenticator">Use an authenticator app</a>
+            <a class="btn" href="/Account/Manage/Passkeys">Use a passkey</a>
+        </div>
+    }
+</section>

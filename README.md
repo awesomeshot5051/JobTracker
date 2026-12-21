@@ -6,8 +6,12 @@ deployment) arrives in a later phase.
 
 ## Status
 
-Phase 1 (scaffold): sign up, email confirmation, sign in, password reset, themed layout, health checks.
-Two-factor authentication, passkeys, social sign-in, and the tracker itself come in later phases.
+Done so far: sign up with email confirmation, password reset, mandatory two-factor authentication (authenticator
+app with recovery codes, or passkeys), sign in with Google, Microsoft, LinkedIn, or Facebook (each optional), strict
+browser security headers, rate limiting, themed layout, health checks.
+The tracker itself (applications, contacts, dashboard, import and export) comes in later phases.
+
+Security notes: [docs/security.md](docs/security.md). Provider and passkey setup: [docs/providers.md](docs/providers.md).
 
 ## Local development
 

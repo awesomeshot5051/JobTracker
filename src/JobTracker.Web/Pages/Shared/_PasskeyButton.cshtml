@@ -1,0 +1,9 @@
+@model JobTracker.Web.Infrastructure.PasskeyButtonModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var tokens = Antiforgery.GetAndStoreTokens(Context);
+}
+<input type="hidden" name="@Model.FieldName" data-passkey-credential />
+<button type="button" class="btn" data-passkey="@Model.Operation" data-csrf-header="@tokens.HeaderName" data-csrf-token="@tokens.RequestToken">@Model.Label</button>
+<span class="field-error" data-passkey-status role="status"></span>
+<script src="~/js/passkey.js" asp-append-version="true"></script>

@@ -202,3 +202,10 @@ code { font-family: var(--font-mono); }
 .qr svg { display: block; width: 12rem; height: 12rem; }
 .codes { columns: 2; list-style: none; padding: 0; font-size: 1.1rem; }
 .codes li { padding: var(--space-1) 0; }
+
+.providers { margin-top: var(--space-4); }
+.list { list-style: none; padding: 0; margin: 0 0 var(--space-4); }
+.list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-line); }
+.row-form { display: inline-flex; gap: var(--space-2); align-items: center; margin: 0; }
+.row-form input { font: inherit; padding: 0.25rem 0.5rem; background: var(--color-input-bg); color: var(--color-text); border: 1px solid var(--color-input-border); border-radius: var(--radius-md); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

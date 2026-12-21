@@ -6,6 +6,7 @@
 }
 <section class="card card-narrow">
     <h1>Sign in</h1>
+    <partial name="_StatusMessage" model="Model.ErrorMessage" />
     <form method="post" novalidate>
         <input type="hidden" asp-for="ReturnUrl" />
         <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
@@ -23,6 +24,12 @@
         </div>
         <button type="submit" class="btn btn-primary">Sign in</button>
     </form>
+    <hr />
+    <form method="post" asp-page-handler="Passkey">
+        <input type="hidden" asp-for="ReturnUrl" />
+        <partial name="_PasskeyButton" model='new JobTracker.Web.Infrastructure.PasskeyButtonModel("request", "Sign in with a passkey")' />
+    </form>
+    <partial name="_ExternalProviders" model="Model.ReturnUrl" />
     <p class="muted">
         <a href="/Account/ForgotPassword">Forgot your password?</a><br />
         <a href="/Account/ResendConfirmation">Resend confirmation email</a><br />

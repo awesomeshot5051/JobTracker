@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
+using JobTracker.Application.Security;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,9 @@ public partial class LoginModel(
 
     [BindProperty(SupportsGet = true)]
     public string? ReturnUrl { get; set; }
+
+    [TempData]
+    public string? ErrorMessage { get; set; }
 
     public void OnGet()
     {
@@ -59,6 +63,50 @@ public partial class LoginModel(
         ModelState.AddModelError(string.Empty, FailureMessage);
         return Page();
     }
+
+    /// <summary>
+    /// Passkey sign in. A passkey is user-verified (biometric or PIN) and bound to this site, so it counts as a
+    /// second factor: the session is issued with the second-factor claim and the app opens right away.
+    /// </summary>
+    public async Task<IActionResult> OnPostPasskeyAsync(string? credentialJson)
+    {
+        const string failure = "That passkey did not work. Try again, or sign in another way.";
+        if (string.IsNullOrWhiteSpace(credentialJson))
+        {
+            ModelState.AddModelError(string.Empty, failure);
+            return Page();
+        }
+
+        PasskeyAssertionResult<ApplicationUser> assertion;
+        try
+        {
+            assertion = await signInManager.PerformPasskeyAssertionAsync(credentialJson);
+        }
+        catch (InvalidOperationException)
+        {
+            // No passkey ceremony in progress (stale page or replay).
+            ModelState.AddModelError(string.Empty, failure);
+            return Page();
+        }
+
+        if (!assertion.Succeeded
+            || !assertion.Passkey.IsUserVerified
+            || !await signInManager.CanSignInAsync(assertion.User)
+            || await userManager.IsLockedOutAsync(assertion.User)
+            || !(await userManager.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey)).Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, failure);
+            return Page();
+        }
+
+        await userManager.ResetAccessFailedCountAsync(assertion.User);
+        await signInManager.SignInWithClaimsAsync(assertion.User, isPersistent: false, [SecondFactorService.SecondFactorClaim()]);
+        LogPasskeySignedIn(logger, assertion.User.Id);
+        return LocalRedirect(SafeReturnUrl());
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} signed in with a passkey")]
+    private static partial void LogPasskeySignedIn(ILogger logger, string userId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} signed in")]
     private static partial void LogSignedIn(ILogger logger, string userId);

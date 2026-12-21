@@ -47,6 +47,15 @@ public sealed class AppEmailSender(IEmailTransport transport) : IEmailSender<App
             null,
             "If this was not you, no action is needed.");
 
+    /// <summary>Tells the account owner that a sign-in factor was added or changed, so a takeover cannot go unnoticed.</summary>
+    public Task SendSecurityNoticeAsync(string email, string change) =>
+        Send(email,
+            "Security change on your JobTracker account",
+            $"A change was made to your account: {change}",
+            null,
+            null,
+            "If this was you, no action is needed. If it was not, reset your password right away and review your security settings.");
+
     private Task Send(string to, string subject, string intro, string? buttonText, string? link, string footer)
     {
         var textBody = link is null

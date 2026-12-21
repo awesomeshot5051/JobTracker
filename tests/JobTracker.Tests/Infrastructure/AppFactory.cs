@@ -10,7 +10,8 @@ namespace JobTracker.Tests.Infrastructure;
 public sealed class AppFactory(
     string connectionString,
     bool registrationEnabled = true,
-    IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
+    IReadOnlyDictionary<string, string>? settings = null,
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
     private readonly string _keysPath = Path.Combine(Path.GetTempPath(), "jobtracker-test-keys-" + Guid.NewGuid().ToString("N"));
 
@@ -35,6 +36,7 @@ public sealed class AppFactory(
         {
             services.RemoveAll<IEmailTransport>();
             services.AddSingleton<IEmailTransport>(Mail);
+            configureServices?.Invoke(services);
         });
     }
 
@@ -45,6 +47,15 @@ public sealed class AppFactory(
         {
             Directory.Delete(_keysPath, recursive: true);
         }
+    }
+
+    /// <summary>A client whose cookies live in a jar the test can read and edit.</summary>
+    public (HttpClient Client, CookieJarHandler Jar) CreateJarBrowser()
+    {
+        var jar = new CookieJarHandler();
+        var client = CreateDefaultClient(new Uri("https://localhost"), jar);
+        client.DefaultRequestHeaders.Add("Origin", "https://localhost");
+        return (client, jar);
     }
 
     public HttpClient CreateBrowser() => CreateClient(new WebApplicationFactoryClientOptions

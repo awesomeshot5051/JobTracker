@@ -1,0 +1,49 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@model JobTracker.Web.Pages.Account.Manage.PasskeysModel
+@{
+    ViewData["Title"] = "Passkeys";
+}
+<section class="card">
+    <h1>Passkeys</h1>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+    <p>A passkey lets you sign in with your fingerprint, face, or device PIN. It is checked on your device, never sent to this site, and counts as your second factor.</p>
+
+    @if (Model.Passkeys.Count == 0)
+    {
+        <p class="muted">No passkeys yet.</p>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var passkey in Model.Passkeys)
+            {
+                <li class="list-row">
+                    <form method="post" asp-page-handler="Rename" class="row-form">
+                        <input type="hidden" name="credentialId" value="@PasskeysModel.Encode(passkey.CredentialId)" />
+                        <label class="sr-only" for="name-@PasskeysModel.Encode(passkey.CredentialId)">Passkey name</label>
+                        <input id="name-@PasskeysModel.Encode(passkey.CredentialId)" name="name" value="@passkey.Name" maxlength="60" required />
+                        <button type="submit" class="btn">Rename</button>
+                    </form>
+                    <form method="post" asp-page-handler="Delete" class="row-form">
+                        <input type="hidden" name="credentialId" value="@PasskeysModel.Encode(passkey.CredentialId)" />
+                        <button type="submit" class="btn">Delete</button>
+                    </form>
+                    <span class="hint">Added @passkey.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</span>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Model.Passkeys.Count >= PasskeysModel.MaxPasskeys)
+    {
+        <p class="field-error">You have the maximum of @PasskeysModel.MaxPasskeys passkeys. Delete one to add another.</p>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Add">
+            <partial name="_PasskeyButton" model='new JobTracker.Web.Infrastructure.PasskeyButtonModel("create", "Add a passkey")' />
+        </form>
+    }
+    <p><a href="/Account/Manage">Back to security</a></p>
+</section>

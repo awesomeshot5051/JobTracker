@@ -18,8 +18,9 @@ namespace JobTracker.Application.Identity;
 public static class ApplicationServiceCollectionExtensions
 {
     /// <summary>Configures ASP.NET Core Identity: hashing defaults, lockout, confirmed email, secure cookies.</summary>
-    public static IServiceCollection AddJobTrackerIdentity(this IServiceCollection services)
+    public static IServiceCollection AddJobTrackerIdentity(this IServiceCollection services, IConfiguration configuration)
     {
+        ArgumentNullException.ThrowIfNull(configuration);
         services.AddAuthentication(o =>
             {
                 o.DefaultScheme = IdentityConstants.ApplicationScheme;
@@ -44,6 +45,20 @@ public static class ApplicationServiceCollectionExtensions
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager()
             .AddDefaultTokenProviders();
+
+        // A passkey must be user-verified (biometric or PIN), which is what lets one count as a second factor.
+        // ServerDomain defaults to the request host. Set Authentication:PasskeyServerDomain if the app sits
+        // behind a proxy that does not forward the public host name.
+        services.Configure<IdentityPasskeyOptions>(o =>
+        {
+            o.UserVerificationRequirement = "required";
+            o.ResidentKeyRequirement = "preferred";
+            var serverDomain = configuration["Authentication:PasskeyServerDomain"];
+            if (!string.IsNullOrWhiteSpace(serverDomain))
+            {
+                o.ServerDomain = serverDomain;
+            }
+        });
 
         services.ConfigureApplicationCookie(o =>
         {
@@ -77,6 +92,10 @@ public static class ApplicationServiceCollectionExtensions
             .ValidateOnStart();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IEmailThrottle, EmailThrottle>();
+
+        services.AddScoped<SecondFactorService>();
+        services.AddScoped<ExternalSignInService>();
+        services.AddJobTrackerExternalLogins(configuration);
 
         services.AddScoped<IEmailSender<ApplicationUser>, AppEmailSender>();
         services.AddScoped<AppEmailSender>();

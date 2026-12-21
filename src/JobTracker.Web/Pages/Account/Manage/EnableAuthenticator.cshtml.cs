@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using JobTracker.Application.Email;
 using JobTracker.Application.Security;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -18,6 +19,9 @@ namespace JobTracker.Web.Pages.Account.Manage;
 public partial class EnableAuthenticatorModel(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
+    SecondFactorService secondFactor,
+    AppEmailSender emailSender,
+    IEmailThrottle emailThrottle,
     ILogger<EnableAuthenticatorModel> logger) : PageModel
 {
     public string SharedKey { get; private set; } = "";
@@ -87,25 +91,33 @@ public partial class EnableAuthenticatorModel(
         await signInManager.SignInWithClaimsAsync(user, properties,
             [new Claim(TwoFactorRequirement.AuthenticationMethodClaim, TwoFactorRequirement.MultiFactorValue)]);
 
+        if (user.Email is { } address && emailThrottle.TryAcquire(address))
+        {
+            await emailSender.SendSecurityNoticeAsync(address, "an authenticator app was set up for two-factor sign in.");
+        }
+
         LogEnrolled(logger, user.Id);
         return Page();
     }
 
     private async Task<IActionResult?> RedirectIfAlreadyEnrolledAsync(ApplicationUser user)
     {
-        if (!await userManager.GetTwoFactorEnabledAsync(user))
+        if (await secondFactor.MayEnrollAsync(User, user))
         {
-            return null;
+            // Either no factor yet (first enrollment), or a verified session. A verified session with an
+            // authenticator app already on is simply sent to the security page.
+            return await userManager.GetTwoFactorEnabledAsync(user) ? RedirectToPage("Index") : null;
         }
 
-        if (User.HasClaim(TwoFactorRequirement.AuthenticationMethodClaim, TwoFactorRequirement.MultiFactorValue))
+        // A factor exists but this session has not proved it. An authenticator-app user must sign in properly;
+        // a passkey user proves the passkey on the second-step page. Either way a password alone cannot add a factor.
+        if (await userManager.GetTwoFactorEnabledAsync(user))
         {
-            return RedirectToPage("Index");
+            await signInManager.SignOutAsync();
+            return RedirectToPage("/Account/Login");
         }
 
-        // Enrolled, but this session never did the second step. Make them sign in properly.
-        await signInManager.SignOutAsync();
-        return RedirectToPage("/Account/Login");
+        return RedirectToPage("SecondFactor");
     }
 
     private async Task LoadKeyAsync(ApplicationUser user)

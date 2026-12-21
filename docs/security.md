@@ -8,8 +8,11 @@
   with the Data Protection keys, so the claim cannot be forged.
 - A user with no second factor enrolled gets only a password session. Every page redirects them to
   `/Account/Manage/EnableAuthenticator`, the only page besides sign out that accepts a password-only session.
-- Allowed methods: authenticator app (TOTP) and recovery codes. Passkeys count as a second factor when
-  added in a later phase. Email codes are not allowed, because email is weaker than TOTP.
+- Allowed methods: authenticator app (TOTP), recovery codes, and user-verified passkeys. A passkey sign in is
+  already two factors (the device plus a fingerprint, face, or PIN), so it opens the app directly. Email codes are
+  not allowed, because email is weaker than TOTP.
+- Once a user has any factor, a password-only session cannot enroll another one: it must prove an existing one
+  first. Otherwise a stolen password could be used to add the attacker's own authenticator or passkey.
 - Setting up a new authenticator app signs the user back down to a password session until they enroll again.
 - Recovery codes are shown once, when generated, and never stored in a cookie or TempData.
 
@@ -45,6 +48,11 @@
   the query string and information-level request logs would record them.
 
 ## Known limits
+
+- The very first factor of an account is enrolled from a password-only session, because there is nothing else to
+  prove yet. Whoever holds the password first could enroll a device. Mitigations: the owner is emailed a
+  security notice whenever an authenticator app or passkey is added or reset, recovery codes are regenerated, and
+  once any factor exists no password-only session can add another. Enroll right after confirming your email.
 
 - A valid authenticator code can be reused inside its 30 second window. Lockout slows guessing but does not
   stop replay of a code someone watched you type.
