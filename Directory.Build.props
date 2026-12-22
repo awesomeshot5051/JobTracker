@@ -14,5 +14,10 @@
          JOBTRACKER_ARTIFACTS environment variable points somewhere else. -->
     <ArtifactsPath Condition="'$(JOBTRACKER_ARTIFACTS)' != ''">$(JOBTRACKER_ARTIFACTS)</ArtifactsPath>
     <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <!-- Published output goes to a "publish" folder inside each project, even when build output is redirected by
+         ArtifactsPath. (dotnet publish -o, or an IDE passing its own folder, still wins.) The folder must not be
+         picked up as project content on the next build, hence the exclude. -->
+    <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildProjectDirectory)/publish/</PublishDir>
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

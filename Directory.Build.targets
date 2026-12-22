@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    The application is JobTracker.Web, which carries JobTracker.Application and JobTracker.Data inside its output. Publishing
+    either library from the IDE therefore publishes the whole application to the same folder, instead of uploading a library
+    on its own (a partial application). The test project is not part of the application and is not published.
+  -->
+  <Target Name="PublishWholeApplication"
+          AfterTargets="Publish"
+          Condition="'$(MSBuildProjectName)' == 'JobTracker.Application' Or '$(MSBuildProjectName)' == 'JobTracker.Data'">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)src/JobTracker.Web/JobTracker.Web.csproj"
+             Targets="Publish"
+             Properties="PublishDir=$(PublishDir)"
+             BuildInParallel="false" />
+    <!-- The library's own launch files do not belong next to the web app. -->
+    <Delete Files="$(PublishDir)$(MSBuildProjectName).deps.json;$(PublishDir)$(MSBuildProjectName).runtimeconfig.json" />
+  </Target>
+</Project>

@@ -2,6 +2,7 @@
 bin/
 obj/
 artifacts/
+publish/
 *.user
 *.suo
 
@@ -43,3 +44,7 @@ RecovCodes*.txt
 *recovery*codes*
 *recoverycodes*
 *.codes
+
+# Editor swap files
+*.kate-swp
+*.swp

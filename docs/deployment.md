@@ -60,11 +60,14 @@ in `.env`.
 The Dockerfile and compose files are only for Option A. Nothing from the repository other than the publish output goes to the
 server in this option.
 
-1. Publish a framework-dependent build: `dotnet publish src/JobTracker.Web -c Release -o publish` (in Rider: the
-   "Publish to custom server" run configuration, on `JobTracker.Web`). `JobTracker.Web` is the only publishable project; the
-   other projects are libraries that end up inside its output. The output holds the web app's assemblies and
-   dependencies, `wwwroot`, and `appsettings.json`. It does not hold `appsettings.Example.json`, the Dockerfile, `db/`, `docs/`,
-   or tests.
+1. Publish a framework-dependent build: `dotnet publish src/JobTracker.Web -c Release` (in Rider: the "Publish to custom
+   server" run configuration). The output lands in a `publish` folder inside the project (`src/JobTracker.Web/publish`; it is
+   git-ignored and is not picked up by builds). The application is `JobTracker.Web`: its output already contains
+   `JobTracker.Application`, `JobTracker.Data`, every dependency, `wwwroot`, and `appsettings.json` (about 78 files), so it is
+   the one thing to upload. Publishing `JobTracker.Application` or `JobTracker.Data` instead publishes the same complete
+   application into that project's own `publish` folder, so a run configuration that points at either one still uploads the
+   whole app and never a library on its own. The output does not hold `appsettings.Example.json`, the Dockerfile, `db/`,
+   `docs/`, or the tests. (`dotnet publish -o <folder>`, or a folder chosen by the IDE, overrides the default.)
 2. Upload the output to the server folder, **without deleting** what is already there: the server keeps its own settings
    (see below) next to the app and a re-upload must not remove them.
 3. The server needs the .NET 10 ASP.NET Core runtime. Start it with `dotnet JobTracker.Web.dll` from that folder, under a
