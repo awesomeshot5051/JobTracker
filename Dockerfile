@@ -11,7 +11,7 @@ COPY src/ src/
 RUN dotnet publish src/JobTracker.Web/JobTracker.Web.csproj -c Release -o /app --no-restore -p:UseAppHost=false
 
 # Runtime stage: the ASP.NET image, running as its built-in non-root user.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 
