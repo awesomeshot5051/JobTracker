@@ -18,7 +18,16 @@ public static class DataServiceCollectionExtensions
         // Fail at startup with a clear message instead of on the first request.
         try
         {
-            _ = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(connectionString);
+            var parsed = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(connectionString);
+            // "Server=Server=db;..." parses, with a host name of "Server=db", and then fails at the first query with
+            // "The host name or IP address is invalid". A host is only a name or an address.
+            if (parsed.Server.Any(c => c is '=' or ';' or '"' or '\'' || char.IsWhiteSpace(c)))
+            {
+                throw new ArgumentException(
+                    $"the Server value is \"{parsed.Server}\", which is not a host name or address. " +
+                    "The value of the setting is the whole connection string and starts with Server=; if the setting is written as " +
+                    "ConnectionStrings__Runtime=Server=..., do not repeat Server= or add quotes.");
+            }
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException)
         {
