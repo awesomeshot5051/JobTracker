@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build stage: restore first (cached while the project files are unchanged), then publish.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY .editorconfig global.json Directory.Build.props Directory.Packages.props ./
 COPY src/JobTracker.Data/JobTracker.Data.csproj src/JobTracker.Data/
