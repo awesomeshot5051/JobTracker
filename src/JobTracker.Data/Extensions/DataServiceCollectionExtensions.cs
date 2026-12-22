@@ -33,11 +33,15 @@ public static class DataServiceCollectionExtensions
             o.Stores.MaxLengthForKeys = 128;
         });
 
-        services.AddDbContext<ApplicationDbContext>(o => o
-            .UseMySQL(connectionString)
-            // Expected: Identity maps IdentityPasskeyData first, then ApplicationDbContext replaces that mapping
-            // with a JSON string column the MySQL provider can handle. The warning is only noise.
-            .ConfigureWarnings(w => w.Ignore(CoreEventId.MappedEntityTypeIgnoredWarning)));
+        services.AddDbContext<ApplicationDbContext>(o =>
+        {
+            o.UseMySQL(connectionString)
+                // Expected: Identity maps IdentityPasskeyData first, then ApplicationDbContext replaces that mapping
+                // with a JSON string column the MySQL provider can handle. The warning is only noise.
+                .ConfigureWarnings(w => w.Ignore(CoreEventId.MappedEntityTypeIgnoredWarning));
+            // Decrypts encrypted columns as entities are created (see ApplicationDbContext.Encryption.cs).
+            o.AddInterceptors(DecryptingMaterializationInterceptor.Instance);
+        });
         return services;
     }
 }

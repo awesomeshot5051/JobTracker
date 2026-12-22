@@ -257,7 +257,13 @@ public sealed class TenantIsolationTests(MariaDbFixture db) : IAsyncLifetime
         Assert.NotEmpty(tenantTypes);
         Assert.All(tenantTypes, t => Assert.NotEmpty(t.GetDeclaredQueryFilters()));
         // Every entity with a UserId column must be tenant-owned (so a new table cannot be forgotten).
-        var withUserId = context.Model.GetEntityTypes().Where(t => t.FindProperty("UserId") is not null && t.ClrType != typeof(Microsoft.AspNetCore.Identity.IdentityUserPasskey<string>)).Select(t => t.ClrType).ToList();
+        // UserVault is the one deliberate exception: key material is read before anyone is signed in (password reset), so it
+        // is not tenant-filtered. Only VaultService may touch it (see VaultTests), and everything in it is wrapped keys.
+        var withUserId = context.Model.GetEntityTypes()
+            .Where(t => t.FindProperty("UserId") is not null
+                        && t.ClrType != typeof(Microsoft.AspNetCore.Identity.IdentityUserPasskey<string>)
+                        && t.ClrType != typeof(JobTracker.Data.Domain.UserVault))
+            .Select(t => t.ClrType).ToList();
         Assert.All(withUserId, type => Assert.True(typeof(ITenantOwned).IsAssignableFrom(type) || type.Name.StartsWith("Identity", StringComparison.Ordinal), $"{type.Name} has a UserId but is not ITenantOwned"));
     }
 

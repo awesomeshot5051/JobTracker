@@ -23,6 +23,11 @@ Razor Pages, and MariaDB. Open source under the MIT license.
 - Email and password with email confirmation and password reset (Resend)
 - Two-factor authentication is mandatory: an authenticator app with recovery codes, or passkeys
 - Sign in with Google, Microsoft, LinkedIn, or Facebook (each optional, off until you add its keys)
+- **Your content is encrypted so the operator cannot read it**: applications, notes, contacts, timeline, and custom fields
+  are encrypted with a key only your password (or recovery key) opens, and the key lives only in server memory while you are
+  signed in ([docs/encryption.md](docs/encryption.md), and the `/Privacy` page says exactly what is and is not covered)
+- Passwords are stored with Argon2id, and passwords found in known breaches are refused
+- Optional follow-up reminder emails that never name a company or contact
 - Strong isolation between users, enforced in four layers and tested by trying to break it
 - Strict Content-Security-Policy, rate limits, secure cookies, no secrets in logs
 
@@ -48,7 +53,7 @@ Requirements: .NET 10 SDK, Docker (for the tests), and a MariaDB database.
     # Optional in development: without a Resend key, emails print to the console instead of being sent.
     dotnet user-secrets set "Resend:ApiKey" "re_..."
 
-Create the tables by applying the scripts in `db/` (`scripts/apply-migrations.sh`, see [docs/migrations.md](docs/migrations.md)),
+Create the tables by applying the scripts in `db/` (`scripts/apply-migrations.sh --host ... --user ... --database ...`, see [docs/migrations.md](docs/migrations.md)),
 then:
 
     dotnet run --project src/JobTracker.Web --launch-profile https
@@ -84,6 +89,13 @@ shows every setting with placeholders.
 | `RateLimiting:EmailWindowMinutes` | no | `60` | Window for the limit above |
 | `Authentication:PasskeyServerDomain` | no | request host | Domain passkeys are bound to. Set it if the proxy hides the public host |
 | `Authentication:{Google,Microsoft,Facebook,LinkedIn}:ClientId` and `:ClientSecret` | no | none | Turns a provider on when both are set. Secret. See [docs/providers.md](docs/providers.md) |
+| `Argon2:MemoryKiB`, `Argon2:Iterations`, `Argon2:Parallelism` | no | `65536`, `3`, `1` | Cost of Argon2id for passwords and for the key that locks each vault. New hashes use it, old ones are upgraded at sign in |
+| `Vault:IdleTimeoutMinutes` | no | `480` | How long an unlocked vault stays unlocked without activity. A restart always locks it |
+| `PasswordSecurity:BreachCheckEnabled` | no | `true` | Refuse passwords from known breaches (Pwned Passwords range API, sends only a 5-character hash prefix). Skipped if the service is down |
+| `Reminders:Enabled` | no | `true` | Master switch for the follow-up reminder sender (users opt in themselves) |
+| `Reminders:SiteUrl` | no | none | Public address of the site, for the link in reminder emails. Without it the email has no link |
+| `Reminders:CheckIntervalMinutes` | no | `60` | How often the sender checks |
+| `Privacy:ContactEmail`, `Privacy:BackupRetentionDays`, `Privacy:SourceCodeUrl` | no | none | Facts the `/Privacy` page states about your installation. Set them honestly |
 | `ASPNETCORE_ENVIRONMENT` | no | `Production` in the image | `Development` enables console emails and `--seed-demo` |
 | `JOBTRACKER_MIGRATION_CONNECTION` | no | none | Only for the EF tooling that generates migration scripts. Never used at runtime |
 
@@ -108,13 +120,18 @@ added later on top of the same services.
 
 More detail: [docs/security.md](docs/security.md), [docs/tenant-isolation.md](docs/tenant-isolation.md),
 [docs/providers.md](docs/providers.md), [docs/data-and-privacy.md](docs/data-and-privacy.md),
-[docs/migrations.md](docs/migrations.md), [docs/deployment.md](docs/deployment.md).
+[docs/migrations.md](docs/migrations.md), [docs/deployment.md](docs/deployment.md), [docs/encryption.md](docs/encryption.md).
 
 ## Privacy and retention
 
-Job search data is private. It is only ever shown to its owner, never written to logs, and deleting an account removes it
-from the live database at once. Operators should state how long database backups are kept (see the retention notes in
-[docs/data-and-privacy.md](docs/data-and-privacy.md)).
+Job search data is private. It is only ever shown to its owner, never written to logs, encrypted before it is stored (the
+operator cannot read it: [docs/encryption.md](docs/encryption.md)), and deleting an account removes it from the live
+database at once. Operators should state how long database backups are kept (see the retention notes in
+[docs/data-and-privacy.md](docs/data-and-privacy.md) and set `Privacy:BackupRetentionDays`).
+
+**Upgrading an existing installation:** apply `db/004_AddEncryptionVault.sql`. Existing users keep working: at their next
+sign in they are asked to set up their vault, and the data they already have is encrypted in that step. After a restart,
+users enter their password once to unlock.
 
 ## Contributing and security
 

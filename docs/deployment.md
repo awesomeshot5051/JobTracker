@@ -19,7 +19,7 @@ connects anywhere on its own.
 The web app listens on `127.0.0.1:8080` only. Put a tunnel or reverse proxy in front of it. The database is on a
 private Docker network with no published port.
 
-To see what the migration tool would do without changing anything: `docker compose --profile tools run --rm migrate /db --dry-run`.
+To see what the migration tool would do without changing anything: `docker compose --profile tools run --rm migrate --dry-run`.
 
 ### Cloudflare tunnel
 
@@ -46,13 +46,35 @@ in `.env`.
    it rejects `None`.
 4. Apply the scripts as the migration user:
 
-       DB_HOST=db.internal DB_NAME=jobtracker DB_USER=jobtracker_migrate DB_PASSWORD=... \
-       DB_SSL_ARGS="--ssl-ca=/path/ca.crt --ssl-verify-server-cert" \
-         scripts/apply-migrations.sh db --dry-run      # look first
+       scripts/apply-migrations.sh --host db.internal --user jobtracker_migrate --database jobtracker \
+         --ssl-args "--ssl-ca=/path/ca.crt --ssl-verify-server-cert" --dry-run      # look first
        ...same command without --dry-run...
+
+   It asks for the password (or reads `DB_PASSWORD` for automation). `--help` lists every option.
 
 5. Run the app image with `ConnectionStrings__Runtime` set to the runtime user's string (from a secrets file or your
    orchestrator, not from a file in the repository), plus the other settings from the README table.
+
+## Option C: run the published app directly with dotnet (no Docker)
+
+The Dockerfile and compose files are only for Option A. Nothing from the repository other than the publish output goes to the
+server in this option.
+
+1. Publish a framework-dependent build: `dotnet publish src/JobTracker.Web -c Release -o publish` (in Rider: the
+   "Publish to custom server" run configuration, on `JobTracker.Web`). `JobTracker.Web` is the only publishable project; the
+   other projects are libraries that end up inside its output. The output holds the web app's assemblies and
+   dependencies, `wwwroot`, and `appsettings.json`. It does not hold `appsettings.Example.json`, the Dockerfile, `db/`, `docs/`,
+   or tests.
+2. Upload the output to the server folder, **without deleting** what is already there: the server keeps its own settings
+   (see below) next to the app and a re-upload must not remove them.
+3. The server needs the .NET 10 ASP.NET Core runtime. Start it with `dotnet JobTracker.Web.dll` from that folder, under a
+   service manager so it restarts (and remember that every restart locks all vaults until each user signs in again).
+4. Settings live on the server, never in the upload: environment variables, or an `appsettings.Production.json` next to the
+   app (git-ignored here). At minimum `ConnectionStrings__Runtime`, `Email__FromAddress`, `Resend__ApiKey`,
+   `DataProtection__KeysPath` (a persistent private folder, outside the app folder so an upload never touches it), and
+   `ASPNETCORE_URLS` for the port. See the README table for the rest, including `Reminders__SiteUrl` and the `Privacy__*` facts.
+5. Apply database changes from your workstation with `scripts/apply-migrations.sh --host ... --user jobtracker_migrate
+   --database jobtracker` before starting a new version (see "Safe migrations"). The app never changes the schema itself.
 
 ## Safe migrations
 
@@ -71,6 +93,10 @@ in `.env`.
   encrypted and decide how long to keep them. Deleting an account removes the live rows at once but not older backups,
   so state your retention (for example 30 days) to users. After restoring a backup, delete the accounts that were
   deleted since it was taken.
+- User content is already encrypted in the database (see [encryption.md](encryption.md)), so a stolen backup shows
+  ciphertext. The keys that open it are derived from users' passwords and exist nowhere on your server: nothing you back up
+  can restore a forgotten password, and restoring an old backup does not bring back data a user erased. Set
+  `Privacy__BackupRetentionDays` to what you really do, because the privacy page quotes it.
 - Data Protection keys (the `keys` volume, `DataProtection__KeysPath`): they sign sign-in cookies and protect email
   links. Back them up with the database. If they are lost nobody is signed out forever, but everyone must sign in again and
   pending email links stop working. Treat the directory as a secret. Never commit it.
@@ -85,6 +111,11 @@ in `.env`.
   The compose file trusts the private Docker ranges for you.
 - `AllowedHosts`: set it to your host name.
 - `Registration__Enabled=false` closes sign-up (the kill switch).
+- Every restart locks every vault: users enter their password once afterwards (the keys are held in memory only). Restart
+  at quiet times.
+- `Reminders__SiteUrl`: your public address, so reminder emails can link to the dashboard.
+- `Privacy__ContactEmail`, `Privacy__BackupRetentionDays`, `Privacy__SourceCodeUrl`: shown on the `/Privacy` page.
+- Argon2 uses tens of MiB per sign in. The defaults (64 MiB, 3 passes) suit a small server; concurrent hashing is capped.
 - `Authentication__PasskeyServerDomain`: set it to your public host name if the proxy does not pass the host through.
   Passkeys are tied to that name, so changing it later invalidates existing passkeys.
 

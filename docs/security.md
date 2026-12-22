@@ -47,6 +47,14 @@
   production. Request logging for `Microsoft.AspNetCore` stays at Warning, because email links carry tokens in
   the query string and information-level request logs would record them.
 
+## Passwords and encryption
+
+- Passwords are stored as Argon2id (PHC string format). Hashes from the previous default hasher still verify and are
+  replaced at the next sign in. Passwords that appear in known breaches are refused at sign up and on reset.
+- User content is encrypted at rest with a key only the user can open: see [encryption.md](encryption.md). That page also
+  lists what this does not protect against (an operator who changes the running code, weak passwords, metadata).
+- The unlock, recovery-key, and erase pages share the sign-in rate limit, and wrong attempts count toward the account lockout.
+
 ## Known limits
 
 - The very first factor of an account is enrolled from a password-only session, because there is nothing else to
@@ -54,6 +62,10 @@
   security notice whenever an authenticator app or passkey is added or reset, recovery codes are regenerated, and
   once any factor exists no password-only session can add another. Enroll right after confirming your email.
 
+- Resetting a forgotten password without the recovery key erases the user's saved data (that is the point: nobody can
+  open it for them). Because the emailed link only proves access to the mailbox, erasing also needs a valid authenticator
+  code or recovery code for accounts that have an authenticator app. A passkey-only account has nothing to ask for here, so
+  someone with only that mailbox could erase (not read) its data.
 - A valid authenticator code can be reused inside its 30 second window. Lockout slows guessing but does not
   stop replay of a code someone watched you type.
 - Existing sessions stay valid until the security stamp is revalidated (about every 30 minutes after a

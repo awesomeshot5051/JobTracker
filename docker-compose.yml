@@ -42,6 +42,11 @@ services:
       Resend__ApiKey: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
       Registration__Enabled: ${REGISTRATION_ENABLED:-true}
       AllowedHosts: ${ALLOWED_HOSTS:-*}
+      # Optional. The public address is used for the link in follow-up reminder emails. The rest is what the /Privacy page states.
+      Reminders__SiteUrl: ${SITE_URL:-}
+      Privacy__ContactEmail: ${PRIVACY_CONTACT_EMAIL:-}
+      Privacy__BackupRetentionDays: ${BACKUP_RETENTION_DAYS:-}
+      Privacy__SourceCodeUrl: ${SOURCE_CODE_URL:-}
       # Trust forwarded headers only from the front network below (where the tunnel or proxy sits), never from the internet.
       # Note: connections to the published 127.0.0.1 port also arrive from this network (Docker NAT), so a user logged in to the
       # Docker host itself could forge a client address. That matters only on a machine with untrusted local users.
@@ -63,14 +68,13 @@ services:
       db:
         condition: service_healthy
     environment:
-      DB_HOST: db
-      DB_NAME: jobtracker
-      DB_USER: jobtracker_migrate
       DB_PASSWORD: ${DB_MIGRATE_PASSWORD:?set DB_MIGRATE_PASSWORD in .env}
     volumes:
       - ./db:/db:ro
       - ./scripts/apply-migrations.sh:/apply-migrations.sh:ro
-    entrypoint: ["bash", "/apply-migrations.sh", "/db"]
+    # The script takes its connection settings as options (the password comes from DB_PASSWORD). Extra arguments given to
+    # "docker compose run migrate" (for example --dry-run) are added after these.
+    entrypoint: ["bash", "/apply-migrations.sh", "--host", "db", "--user", "jobtracker_migrate", "--database", "jobtracker", "--dir", "/db"]
     networks: [backend]
 
 networks:

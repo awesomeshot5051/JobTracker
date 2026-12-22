@@ -21,6 +21,8 @@ public partial class DeleteAccountModel(
     SignInManager<ApplicationUser> signInManager,
     AppEmailSender emailSender,
     IEmailThrottle emailThrottle,
+    JobTracker.Application.Vault.VaultSessionStore vaultSessions,
+    JobTracker.Web.Infrastructure.VaultSessionAccessor vault,
     ILogger<DeleteAccountModel> logger) : PageModel
 {
     private const string TokenPurpose = "DeleteAccount";
@@ -120,6 +122,8 @@ public partial class DeleteAccountModel(
             return Page();
         }
 
+        vaultSessions.RemoveUser(userId);
+        vault.Lock();
         await signInManager.SignOutAsync();
         LogDeleted(logger, userId);
 

@@ -22,7 +22,7 @@ Ghosted), follow-ups coming in the next 7 days, and recent timeline entries and 
 
 ## Download my data
 
-Security, then Your data, then Download my data. You get a ZIP with `applications.csv` (importable),
+Needs an unlocked vault (the export is decrypted for you). Security, then Your data, then Download my data. You get a ZIP with `applications.csv` (importable),
 `contacts.csv`, `interactions.csv`, and `account.json` (email, when the account was made, passkey names, linked
 sign-in names, custom field definitions, counts). It never includes password hashes, authenticator keys,
 recovery codes, or passkey keys.
@@ -41,6 +41,9 @@ Security, then Your data, then Delete my account. It needs typing DELETE plus pr
 password if the account has one, otherwise a link emailed to the account's address (so a browser left open cannot
 delete a passkey or social-login account). The account row is removed and the database deletes everything that references it (applications, contacts,
 timeline, custom fields, passkeys, linked sign-ins) in the same step. You get a confirmation email.
+
+Your content is encrypted while it is stored ([encryption.md](encryption.md)), so even the backups only hold ciphertext
+and the keys are not in them. Deleting the account also removes the key material.
 
 Operators: deletion applies to the live database immediately, but your database backups keep older copies until
 they rotate out. Pick a backup retention you are comfortable stating to users (for example 30 days), tell users, and

@@ -1,0 +1,42 @@
+@page
+@model JobTracker.Web.Pages.Vault.UnlockModel
+@{
+    ViewData["Title"] = "Unlock your data";
+}
+<section class="card card-narrow">
+    <h1>Unlock your data</h1>
+    <p>Your saved applications are encrypted. Enter your @(Model.TracksPassword ? "password" : "vault passphrase") to open them.
+       This is needed after signing in with a passkey or a social account, after the server restarts, and after a long idle time.</p>
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+    <form method="post" novalidate>
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+        <div class="field">
+            <label asp-for="Input.Secret">@(Model.TracksPassword ? "Password" : "Vault passphrase")</label>
+            <input asp-for="Input.Secret" type="password" autocomplete="current-password" required maxlength="128" />
+        </div>
+        <button type="submit" class="btn btn-primary">Unlock</button>
+    </form>
+
+    <hr />
+    <h2>Forgot it?</h2>
+    <p>First try your recovery key, the one you saved when you set this up. It opens your data without the password.</p>
+    <form method="post" asp-page-handler="Recovery" novalidate>
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+        <div class="field">
+            <label asp-for="Input.RecoveryKey">Recovery key</label>
+            <input asp-for="Input.RecoveryKey" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" />
+        </div>
+        <button type="submit" class="btn">Unlock with recovery key</button>
+    </form>
+    <p class="hint">
+        No recovery key either?
+        @if (Model.TracksPassword)
+        {
+            <text>Use <a href="/Account/ForgotPassword">Forgot your password</a>. You can then erase your saved data and start over.</text>
+        }
+        else
+        {
+            <text>You can <a href="/Vault/Reset">erase your saved data and start over</a>. Nobody, including the site operator, can recover it for you.</text>
+        }
+    </p>
+</section>

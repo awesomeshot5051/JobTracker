@@ -60,6 +60,7 @@ public sealed class DemoSeederTests(MariaDbFixture db)
         Assert.Contains("Password:", text, StringComparison.Ordinal);
         var password = text.Split('\n').Single(l => l.Contains("Password:", StringComparison.Ordinal)).Split(':')[1].Trim();
         Assert.Equal(24, password.Length);
+        Assert.Matches(@"Recovery key \(for the vault\): [A-Z2-7]{4}(-[A-Z2-7]{4}){7}", text);
 
         using var scope = factory.Services.CreateScope();
         var provider = scope.ServiceProvider;
@@ -72,6 +73,13 @@ public sealed class DemoSeederTests(MariaDbFixture db)
         Assert.Equal(2, await context.CustomFieldDefinitions.IgnoreQueryFilters().CountAsync(d => d.UserId == user.Id));
         Assert.True(await context.Contacts.IgnoreQueryFilters().AnyAsync(c => c.UserId == user.Id));
         Assert.True(await context.Interactions.IgnoreQueryFilters().AnyAsync(i => i.UserId == user.Id));
+
+        // The demo data is encrypted like any other: none of it is readable in the database.
+        var dump = await RawDb.DumpEverythingAsync(db.ConnectionString);
+        foreach (var plain in new[] { "Northwind Labs", "Backend Engineer", "Demo data. Replace with your own.", "alex1@example.test", "Visa sponsorship", "Demo timeline entry." })
+        {
+            Assert.DoesNotContain(plain, dump, StringComparison.Ordinal);
+        }
 
         // A second run leaves the account alone and prints no password.
         using var second = new StringWriter();

@@ -2,6 +2,10 @@
   <PropertyGroup>
     <UserSecretsId>jobtracker-web-7f3c1a52</UserSecretsId>
   </PropertyGroup>
+  <!-- The example settings file documents every setting with placeholders. It stays in the repository, not in the published app. -->
+  <ItemGroup>
+    <Content Update="appsettings.Example.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />

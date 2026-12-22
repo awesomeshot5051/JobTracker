@@ -1,6 +1,7 @@
 using System.Net;
 using JobTracker.Application.Identity;
 using JobTracker.Data;
+using JobTracker.Data.Security;
 using JobTracker.Data.Extensions;
 using JobTracker.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -24,6 +25,12 @@ builder.Services.AddJobTrackerRegistration(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
 builder.Services.AddJobTrackerApplications();
+builder.Services.AddHostedService<JobTracker.Application.Reminders.FollowUpReminderWorker>();
+// Encryption: the unlocked key of the signed-in user lives only in server memory (VaultSessionStore), reached through
+// an opaque cookie. The DbContext asks the key provider for it on every read and write of an encrypted column.
+builder.Services.AddScoped<VaultSessionAccessor>();
+builder.Services.AddScoped<IVaultKeyProvider, HttpVaultKeyProvider>();
+builder.Services.AddScoped<VaultSignIn>();
 
 // Secure by default: the fallback policy (set in AddJobTrackerIdentity) requires a signed-in user whose session
 // completed a second factor. Pages opt out with [AllowAnonymous], or [Authorize] for the 2FA enrollment pages.
@@ -36,7 +43,8 @@ builder.Services.AddHsts(o =>
     o.IncludeSubDomains = true;
 });
 
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(o => o.ApplyVaultGateConventions())
+    .AddMvcOptions(o => o.Filters.Add<VaultGateFilter>());
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>("database", tags: ["ready"]);

@@ -1,5 +1,6 @@
 using JobTracker.Application.Applications;
 using JobTracker.Application.CustomFields;
+using JobTracker.Application.Vault;
 using JobTracker.Data;
 using JobTracker.Data.Domain;
 using JobTracker.Data.Identity;
@@ -78,8 +79,13 @@ public static class DemoDataSeeder
 
     private static async Task<int> SeedAsync(IServiceProvider provider, ApplicationUser user, string password, TextWriter output)
     {
+        // The demo account gets a real vault, like any account: its data is encrypted with a key that the password opens.
+        var vaults = provider.GetRequiredService<VaultService>();
+        using var setup = vaults.PrepareSetup(user.Id, password, tracksPassword: true);
+        await vaults.CommitSetupAsync(setup);
+
         var options = provider.GetRequiredService<DbContextOptions<ApplicationDbContext>>();
-        await using var db = new ApplicationDbContext(options, new FixedUser(user.Id));
+        await using var db = new ApplicationDbContext(options, new FixedUser(user.Id), new FixedVaultKeyProvider(user.Id, setup.DataKey!));
         var current = new FixedUser(user.Id);
         var clock = TimeProvider.System;
         var fields = new CustomFieldService(db, current, clock);
@@ -155,6 +161,7 @@ public static class DemoDataSeeder
         await output.WriteLineAsync("Demo data created.");
         await output.WriteLineAsync($"  Email:    {DemoEmail}");
         await output.WriteLineAsync($"  Password: {password}");
+        await output.WriteLineAsync($"  Recovery key (for the vault): {setup.RecoveryKeyText}");
         await output.WriteLineAsync("This password is random and shown only now. Sign in, then set up the required second step (an authenticator app or a passkey).");
         return 0;
     }

@@ -6,6 +6,7 @@
 <section class="card">
     <h1>Security</h1>
     <p class="muted">Signed in as @Model.Email</p>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
 
     @if (Model.RecoveryCodes is { Count: > 0 })
     {
@@ -29,7 +30,15 @@
     }
 
     <p>Passkeys: <strong>@Model.PasskeyCount</strong>. <a href="/Account/Manage/Passkeys">Manage passkeys</a> | <a href="/Account/Manage/ExternalLogins">Linked accounts</a></p>
-    <p><a href="/Settings/CustomFields">Custom fields</a> | <a href="/Account/Manage/Data">Your data and account deletion</a></p>
+    <p><a href="/Settings/CustomFields">Custom fields</a> | <a href="/Vault/Manage">Vault and recovery key</a> | <a href="/Account/Manage/Data">Your data and account deletion</a></p>
+
+    <h2>Follow-up reminders</h2>
+    <p>Email me when I have follow-ups waiting. The email never names a company or contact, because your data is encrypted
+       and the server cannot read it when you are not signed in. Currently: <strong>@(Model.FollowUpReminders ? "on" : "off")</strong>.</p>
+    <form method="post" asp-page-handler="Reminders">
+        <input type="hidden" name="enabled" value="@(Model.FollowUpReminders ? "false" : "true")" />
+        <button type="submit" class="btn">@(Model.FollowUpReminders ? "Turn reminders off" : "Turn reminders on")</button>
+    </form>
 
     <div class="actions actions-start">
         <form method="post" asp-page-handler="Regenerate">

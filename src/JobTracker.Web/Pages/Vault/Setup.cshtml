@@ -1,0 +1,57 @@
+@page
+@model JobTracker.Web.Pages.Vault.SetupModel
+@{
+    ViewData["Title"] = "Protect your data";
+}
+<section class="card card-narrow">
+    <h1>Protect your data</h1>
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+
+    @if (Model.RecoveryKeyText is { } key)
+    {
+        <p><strong>Step 2 of 2: save your recovery key.</strong></p>
+        <p>Your applications, notes, and contacts are encrypted with a key that only your password can open.
+           Nobody else can open it, including the person who runs this site. That also means nobody can
+           reset it for you. If you ever forget your password and lose this recovery key, your saved data is gone for good.</p>
+        <p class="recovery-key" aria-label="Your recovery key">@key</p>
+        <p class="hint">Write it down or save it in a password manager, somewhere other than this device. It is shown only once.</p>
+        <form method="post" asp-page-handler="Confirm" novalidate>
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div class="field">
+                <label asp-for="Input.RecoveryKey">Type the recovery key to confirm you saved it</label>
+                <input asp-for="Input.RecoveryKey" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64" />
+            </div>
+            <button type="submit" class="btn btn-primary">I saved it, continue</button>
+        </form>
+    }
+    else
+    {
+        <p>Everything you save here is encrypted before it is stored, with a key that only you can unlock.
+           <a href="/Privacy">Read how it works</a>.</p>
+        <form method="post" novalidate>
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            @if (Model.HasPassword)
+            {
+                <p>Your password is what unlocks your data. Enter it once to set this up.</p>
+                <div class="field">
+                    <label asp-for="Input.Password">Your password</label>
+                    <input asp-for="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
+                </div>
+            }
+            else
+            {
+                <p>You sign in without a password, so choose a vault passphrase. You will enter it after signing in, and
+                   after the server restarts. It is separate from your sign-in and is not sent to any sign-in provider.</p>
+                <div class="field">
+                    <label asp-for="Input.Passphrase">Vault passphrase (at least 12 characters)</label>
+                    <input asp-for="Input.Passphrase" type="password" autocomplete="new-password" required minlength="12" maxlength="128" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.ConfirmPassphrase">Confirm vault passphrase</label>
+                    <input asp-for="Input.ConfirmPassphrase" type="password" autocomplete="new-password" required maxlength="128" />
+                </div>
+            }
+            <button type="submit" class="btn btn-primary">Continue</button>
+        </form>
+    }
+</section>

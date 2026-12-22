@@ -30,28 +30,28 @@ namespace JobTracker.Data.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Email")
-                        .HasMaxLength(254)
-                        .HasColumnType("varchar(254)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<Guid>("JobApplicationId")
                         .HasColumnType("char(36)");
 
                     b.Property<string>("LinkedInUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Phone")
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Role")
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -79,11 +79,12 @@ namespace JobTracker.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("varchar(60)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("OptionsJson")
-                        .HasColumnType("text");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -97,8 +98,7 @@ namespace JobTracker.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "Name")
-                        .IsUnique();
+                    b.HasIndex("UserId");
 
                     b.ToTable("CustomFieldDefinitions", (string)null);
                 });
@@ -122,8 +122,8 @@ namespace JobTracker.Data.Migrations
 
                     b.Property<string>("Summary")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("varchar(4000)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -152,15 +152,16 @@ namespace JobTracker.Data.Migrations
 
                     b.Property<string>("Company")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<DateTime>("CreatedAt")
                         .HasPrecision(6)
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("CustomFieldsJson")
-                        .HasColumnType("json");
+                        .HasColumnType("mediumtext")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<DateTime?>("DateApplied")
                         .HasColumnType("date");
@@ -175,39 +176,47 @@ namespace JobTracker.Data.Migrations
 
                     b.Property<string>("JobTitle")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
+
+                    b.Property<decimal?>("LegacyPayMax")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("PayMax");
+
+                    b.Property<decimal?>("LegacyPayMin")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("PayMin");
 
                     b.Property<string>("Location")
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Notes")
-                        .HasColumnType("text");
+                        .HasColumnType("mediumtext")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("PayCurrency")
                         .HasMaxLength(3)
                         .HasColumnType("varchar(3)");
 
-                    b.Property<decimal?>("PayMax")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("decimal(12,2)");
-
-                    b.Property<decimal?>("PayMin")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("decimal(12,2)");
+                    b.Property<string>("PayData")
+                        .HasColumnType("text")
+                        .HasColumnName("Pay")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("PayPeriod")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
                     b.Property<string>("PostingUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Source")
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasColumnType("text")
+                        .HasAnnotation("JobTracker:Encrypted", true);
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -243,6 +252,59 @@ namespace JobTracker.Data.Migrations
                     b.ToTable("JobApplications", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Data.Domain.UserVault", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(6)
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("FormatVersion")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KdfIterations")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KdfMemoryKiB")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KdfParallelism")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PassphraseChangedAt")
+                        .HasPrecision(6)
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<byte[]>("PassphraseSalt")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varbinary(16)");
+
+                    b.Property<string>("PassphraseWrappedKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<DateTime>("RecoveryKeyCreatedAt")
+                        .HasPrecision(6)
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RecoveryWrappedKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<bool>("TracksPassword")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserVaults", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Data.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -265,6 +327,13 @@ namespace JobTracker.Data.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("FollowUpReminders")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("LastReminderSentAt")
+                        .HasPrecision(6)
+                        .HasColumnType("datetime(6)");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("tinyint(1)");
@@ -515,6 +584,15 @@ namespace JobTracker.Data.Migrations
                     b.HasOne("JobTracker.Data.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JobTracker.Data.Domain.UserVault", b =>
+                {
+                    b.HasOne("JobTracker.Data.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("JobTracker.Data.Domain.UserVault", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -27,15 +27,6 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
 
         var items = db.JobApplications.AsNoTracking().Where(a => a.UserId == userId);
 
-        foreach (var term in SearchTerms(query.Search))
-        {
-            items = items.Where(a =>
-                a.Company.Contains(term)
-                || a.JobTitle.Contains(term)
-                || (a.Location != null && a.Location.Contains(term))
-                || (a.Source != null && a.Source.Contains(term)));
-        }
-
         if (query.Status is { } status)
         {
             items = items.Where(a => a.Status == status);
@@ -51,9 +42,20 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
             items = items.Where(a => a.WorkArrangement == arrangement);
         }
 
+        // Company, title, location and source are encrypted, so the database can neither search nor sort by them.
+        // When the request needs that, load the user's matching rows (decrypted as they load) and do it here. One
+        // user has hundreds of applications, not millions, so this is cheap. Everything else is still paged in SQL.
+        var terms = SearchTerms(query.Search).ToList();
+        if (terms.Count > 0 || query.Sort is ApplicationSort.Company or ApplicationSort.Title)
+        {
+            var all = await items.ToListAsync(cancellationToken);
+            var matching = all.Where(a => terms.All(term => Matches(a, term))).ToList();
+            var ordered = OrderInMemory(matching, query.Sort, query.Descending);
+            return new PagedResult<JobApplication>(ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList(), matching.Count, page, pageSize);
+        }
+
         var total = await items.CountAsync(cancellationToken);
-        var ordered = Order(items, query.Sort, query.Descending);
-        var pageItems = await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var pageItems = await Order(items, query.Sort, query.Descending).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         return new PagedResult<JobApplication>(pageItems, total, page, pageSize);
     }
 
@@ -61,12 +63,15 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
     public async Task<JobApplication?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var userId = UserId;
-        return await db.JobApplications
+        var application = await db.JobApplications
             .AsNoTracking()
             .AsSplitQuery()
-            .Include(a => a.Contacts.OrderBy(c => c.Name))
+            .Include(a => a.Contacts)
             .Include(a => a.Interactions.OrderByDescending(i => i.OccurredAt))
             .SingleOrDefaultAsync(a => a.Id == id && a.UserId == userId, cancellationToken);
+        // Contact names are encrypted, so they are ordered here rather than in SQL.
+        application?.Contacts.Sort((x, y) => TextOrder.Compare(x.Name, y.Name));
+        return application;
     }
 
     public async Task<JobApplication> CreateAsync(JobApplicationInput input, CancellationToken cancellationToken = default)
@@ -265,6 +270,13 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
         : a.Status == ApplicationStatus.Withdrawn ? 7
         : 8;
 
+    /// <summary>Case-insensitive and accent-insensitive, like the database collation the search used before the fields were encrypted.</summary>
+    private static bool Matches(JobApplication a, string term) =>
+        TextOrder.Contains(a.Company, term)
+        || TextOrder.Contains(a.JobTitle, term)
+        || TextOrder.Contains(a.Location, term)
+        || TextOrder.Contains(a.Source, term);
+
     private static IEnumerable<string> SearchTerms(string? search) =>
         (search ?? "")
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -288,4 +300,28 @@ public sealed class JobApplicationService(ApplicationDbContext db, ICurrentUser 
         (_, false) => items.OrderBy(a => a.UpdatedAt).ThenBy(a => a.Id),
         _ => items.OrderByDescending(a => a.UpdatedAt).ThenBy(a => a.Id),
     };
+
+    private static List<JobApplication> OrderInMemory(List<JobApplication> items, ApplicationSort sort, bool descending)
+    {
+        IOrderedEnumerable<JobApplication> ordered = (sort, descending) switch
+        {
+            (ApplicationSort.Company, false) => items.OrderBy(a => a.Company, TextOrder.Comparer),
+            (ApplicationSort.Company, true) => items.OrderByDescending(a => a.Company, TextOrder.Comparer),
+            (ApplicationSort.Title, false) => items.OrderBy(a => a.JobTitle, TextOrder.Comparer),
+            (ApplicationSort.Title, true) => items.OrderByDescending(a => a.JobTitle, TextOrder.Comparer),
+            (ApplicationSort.Status, false) => items.OrderBy(a => StatusRankOf(a.Status)),
+            (ApplicationSort.Status, true) => items.OrderByDescending(a => StatusRankOf(a.Status)),
+            (ApplicationSort.DateApplied, false) => items.OrderBy(a => a.DateApplied == null).ThenBy(a => a.DateApplied),
+            (ApplicationSort.DateApplied, true) => items.OrderBy(a => a.DateApplied == null).ThenByDescending(a => a.DateApplied),
+            (ApplicationSort.FollowUp, false) => items.OrderBy(a => a.FollowUpDate == null).ThenBy(a => a.FollowUpDate),
+            (ApplicationSort.FollowUp, true) => items.OrderBy(a => a.FollowUpDate == null).ThenByDescending(a => a.FollowUpDate),
+            (_, false) => items.OrderBy(a => a.UpdatedAt),
+            _ => items.OrderByDescending(a => a.UpdatedAt),
+        };
+        return ordered.ThenBy(a => a.Id).ToList();
+    }
+
+    private static readonly Func<JobApplication, int> StatusRankCompiled = StatusRank.Compile();
+
+    private static int StatusRankOf(ApplicationStatus status) => StatusRankCompiled(new JobApplication { Status = status });
 }

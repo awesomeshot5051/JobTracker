@@ -18,7 +18,7 @@ public sealed class CustomFieldService(ApplicationDbContext db, ICurrentUser cur
         var userId = UserId;
         return await db.CustomFieldDefinitions.AsNoTracking()
             .Where(d => d.UserId == userId)
-            .OrderBy(d => d.CreatedAt).ThenBy(d => d.Name)
+            .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id)
             .ToListAsync(cancellationToken);
     }
 
@@ -93,9 +93,9 @@ public sealed class CustomFieldService(ApplicationDbContext db, ICurrentUser cur
             return false;
         }
 
-        var key = id.ToString();
+        // The values are encrypted, so the database cannot look for the field id inside them: check each row here.
         var carrying = await db.JobApplications
-            .Where(a => a.UserId == userId && a.CustomFieldsJson != null && a.CustomFieldsJson.Contains(key))
+            .Where(a => a.UserId == userId && a.CustomFieldsJson != null)
             .ToListAsync(cancellationToken);
         foreach (var application in carrying)
         {
@@ -113,9 +113,12 @@ public sealed class CustomFieldService(ApplicationDbContext db, ICurrentUser cur
 
     private async Task EnsureNameFreeAsync(string userId, string name, Guid? exceptId, CancellationToken cancellationToken)
     {
-        // MariaDB's default collation is case-insensitive, so this also catches "Salary" versus "salary".
-        var taken = await db.CustomFieldDefinitions.AnyAsync(d => d.UserId == userId && d.Name == name && d.Id != exceptId, cancellationToken);
-        if (taken)
+        // Names are encrypted, so the database cannot enforce this (and a user has at most 20 fields): compare here,
+        // ignoring case like the old collation did, so "Salary" and "salary" still clash.
+        var names = await db.CustomFieldDefinitions.AsNoTracking()
+            .Where(d => d.UserId == userId && d.Id != exceptId)
+            .ToListAsync(cancellationToken);
+        if (names.Any(d => TextOrder.Equal(d.Name, name)))
         {
             throw new ValidationException("You already have a custom field with that name.");
         }

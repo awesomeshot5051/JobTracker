@@ -1,39 +1,144 @@
 #!/usr/bin/env bash
 # Applies the SQL scripts in db/ that the database does not have yet, in order.
 #
-#   DB_HOST=... DB_NAME=jobtracker DB_USER=jobtracker_migrate DB_PASSWORD=... scripts/apply-migrations.sh [db-folder] [--dry-run]
+# Usage:
+#   scripts/apply-migrations.sh --host <host> --user <user> --database <name> [options]
 #
-# Optional: DB_PORT (default 3306), DB_SSL_ARGS (extra client options such as
-# "--ssl-ca=/certs/ca.crt --ssl-verify-server-cert"), MARIADB_BIN (default: mariadb).
+# Required:
+#   -H, --host <host>        Database server host name or address
+#   -u, --user <user>        Database user (needs rights to change the schema)
+#   -d, --database <name>    Database name
 #
-# A script named 002_AddThing.sql counts as applied when __EFMigrationsHistory has a migration ending in "_AddThing".
-# The scripts are not idempotent, so this check is what keeps one from running twice. Back up before running it.
+# Optional:
+#   -P, --port <port>        Database port (default 3306)
+#   -t, --timeout <seconds>  Connection timeout (default 10)
+#       --dir <folder>       Folder with the SQL scripts (default db)
+#       --ssl-args "<args>"  Extra client options, for example:
+#                            "--ssl-ca=/certs/ca.crt --ssl-verify-server-cert"
+#       --dry-run            Show what would be applied without changing anything
+#   -h, --help               Show this help
+#
+# Environment:
+#   MARIADB_BIN              Client program to run (default: mariadb)
+#   DB_PASSWORD              Optional, for non-interactive use such as CI. If it is
+#                            not set, the script prompts for the password and does
+#                            not echo it. The password is never accepted as a
+#                            command-line option, because other users on the
+#                            machine could see it in the process list.
+#
+# A script named 002_AddThing.sql counts as applied when __EFMigrationsHistory has a
+# migration ending in "_AddThing". The scripts are not idempotent, so this check is
+# what keeps one from running twice. Back up before running it.
 set -euo pipefail
 
+usage() {
+  sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+}
+
+host=""
+user=""
+db_name=""
+port="3306"
+connect_timeout="10"
 dir="db"
+ssl_args=""
 dry_run=0
-for arg in "$@"; do
-  case "$arg" in
-    --dry-run) dry_run=1 ;;
-    *) dir="$arg" ;;
+bin="${MARIADB_BIN:-mariadb}"
+
+need_value() {
+  if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+    echo "Option $1 needs a value." >&2
+    exit 2
+  fi
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -H|--host)      need_value "$@"; host="$2"; shift 2 ;;
+    -u|--user)      need_value "$@"; user="$2"; shift 2 ;;
+    -d|--database)  need_value "$@"; db_name="$2"; shift 2 ;;
+    -P|--port)      need_value "$@"; port="$2"; shift 2 ;;
+    -t|--timeout)   need_value "$@"; connect_timeout="$2"; shift 2 ;;
+    --dir)          need_value "$@"; dir="$2"; shift 2 ;;
+    --ssl-args)     need_value "$@"; ssl_args="$2"; shift 2 ;;
+    --dry-run)      dry_run=1; shift ;;
+    -h|--help)      usage; exit 0 ;;
+    --password|--password=*|-p|-p?*)
+      echo "The password cannot be given as an option. The script will prompt for it." >&2
+      exit 2 ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      exit 2 ;;
+    *)
+      # A bare argument is the script folder, for compatibility with older usage.
+      dir="$1"; shift ;;
   esac
 done
 
-: "${DB_HOST:?set DB_HOST}" "${DB_NAME:?set DB_NAME}" "${DB_USER:?set DB_USER}" "${DB_PASSWORD:?set DB_PASSWORD}"
-port="${DB_PORT:-3306}"
-bin="${MARIADB_BIN:-mariadb}"
-ssl_args="${DB_SSL_ARGS:-}"
+missing=()
+[ -n "$host" ]    || missing+=("--host")
+[ -n "$user" ]    || missing+=("--user")
+[ -n "$db_name" ] || missing+=("--database")
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "Missing required option(s): ${missing[*]}" >&2
+  usage >&2
+  exit 2
+fi
 
-run_sql() {
-  # The password goes in the environment, never on the command line where other users could see it.
-  # shellcheck disable=SC2086
-  MYSQL_PWD="$DB_PASSWORD" "$bin" -h "$DB_HOST" -P "$port" -u "$DB_USER" $ssl_args "$DB_NAME" "$@"
-}
+case "$host$user$db_name" in
+  -*) echo "Host, user, and database must not start with a dash." >&2; exit 2 ;;
+esac
+case "$db_name" in
+  -*) echo "Database name must not start with a dash." >&2; exit 2 ;;
+esac
 
 if [ ! -d "$dir" ]; then
   echo "No such folder: $dir" >&2
   exit 1
 fi
+
+# Get the password: environment variable for automation, otherwise prompt on the terminal.
+if [ -n "${DB_PASSWORD:-}" ]; then
+  password="$DB_PASSWORD"
+else
+  if ! { exec 3</dev/tty; } 2>/dev/null; then
+    echo "No terminal available to prompt for the password. Set DB_PASSWORD for non-interactive use." >&2
+    exit 1
+  fi
+  read -r -s -p "Password for ${user}@${host}: " password <&3
+  echo >&2
+  exec 3<&-
+fi
+if [ -z "$password" ]; then
+  echo "An empty password is not accepted." >&2
+  exit 1
+fi
+
+ssl_arr=()
+if [ -n "$ssl_args" ]; then
+  read -r -a ssl_arr <<< "$ssl_args"
+fi
+
+case "$password" in
+  *$'\n'*) echo "The password must not contain a newline." >&2; exit 1 ;;
+esac
+# Escape backslashes and double quotes so the password is safe inside a quoted option-file value.
+esc_password="${password//\\/\\\\}"
+esc_password="${esc_password//\"/\\\"}"
+
+run_sql() {
+  # The password reaches the client through a one-time pipe (process substitution), so it is
+  # never written to disk and never appears on the command line. It is passed as a client
+  # option on purpose: with the MYSQL_PWD environment variable, the client reported an
+  # "insecure passwordless login" and disabled --ssl-verify-server-cert.
+  # --defaults-extra-file must be the first option.
+  "$bin" --defaults-extra-file=<(printf '[client]\npassword="%s"\n' "$esc_password") \
+    -h "$host" -P "$port" -u "$user" --connect-timeout="$connect_timeout" \
+    ${ssl_arr[@]+"${ssl_arr[@]}"} "$db_name" "$@"
+}
+
+echo "Connecting to ${user}@${host}:${port}/${db_name} (timeout ${connect_timeout}s)..." >&2
 
 # A database that has never been migrated has no history table yet, which means nothing is applied. Any OTHER problem
 # (wrong password, TLS failure, no route) must stop the script: guessing "nothing applied" would re-run every script.

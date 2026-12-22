@@ -1,4 +1,5 @@
 using JobTracker.Application.Email;
+using JobTracker.Application.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,9 @@ public sealed class AppFactory(
 
     public CapturingEmailTransport Mail { get; } = new();
 
+    /// <summary>Stands in for the Pwned Passwords service. Add a password to <see cref="FakeBreachedPasswordChecker.Breached"/> to make it "breached".</summary>
+    public FakeBreachedPasswordChecker BreachedPasswords { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Runtime", connectionString);
@@ -28,6 +32,12 @@ public sealed class AppFactory(
         builder.UseSetting("RateLimiting:GlobalPermitLimit", "100000");
         builder.UseSetting("RateLimiting:ImportPermitLimit", "1000");
         builder.UseSetting("RateLimiting:EmailPerAddressLimit", "100");
+        // Argon2id at test cost (1 MiB, 1 pass) so hundreds of sign ins stay fast. Production defaults are 64 MiB and 3 passes.
+        builder.UseSetting("Argon2:MemoryKiB", "1024");
+        builder.UseSetting("Argon2:Iterations", "1");
+        // Tests run the reminder sender by hand, not on a timer.
+        builder.UseSetting("Reminders:Enabled", "false");
+        builder.UseSetting("Reminders:SiteUrl", "https://jobs.example.test");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);
@@ -37,6 +47,8 @@ public sealed class AppFactory(
         {
             services.RemoveAll<IEmailTransport>();
             services.AddSingleton<IEmailTransport>(Mail);
+            services.RemoveAll<IBreachedPasswordChecker>();
+            services.AddSingleton<IBreachedPasswordChecker>(BreachedPasswords);
             configureServices?.Invoke(services);
         });
     }

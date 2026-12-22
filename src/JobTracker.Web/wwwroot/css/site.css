@@ -262,3 +262,16 @@ h3 { font-size: 1.1rem; margin-top: var(--space-5); }
 .board-column h2 { font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
 .board-card { background: var(--color-panel); border: 1px solid var(--color-panel-border); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-3); overflow-wrap: anywhere; }
 .board-card .row-form { margin-top: var(--space-2); flex-wrap: wrap; }
+
+/* The vault recovery key: shown once, so it must be easy to read and copy. */
+.recovery-key {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.25rem;
+    letter-spacing: 0.08em;
+    padding: var(--space-3) var(--space-4);
+    border: 1px dashed var(--color-alert-border);
+    border-radius: var(--radius-md);
+    background: var(--color-alert-bg);
+    word-break: break-all;
+    user-select: all;
+}

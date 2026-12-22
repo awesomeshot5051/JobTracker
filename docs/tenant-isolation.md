@@ -22,6 +22,11 @@ independent layers, so a mistake in one does not expose data.
   and gets a global query filter. A test (`Every_tenant_entity_has_a_global_query_filter`) fails otherwise.
 - Never use `IgnoreQueryFilters`, `Find`/`FindAsync` (they skip the filters), or raw SQL in application code. A test
   (`Application_code_never_bypasses_the_isolation_mechanisms`) scans the source and fails if they appear.
+- Every new text column on a user-owned table is either marked `.IsEncrypted()` or added, on purpose, to the reviewed
+  plain-text list in `EncryptionTests` and to the privacy page. Encrypted columns cannot be searched, sorted, or indexed in
+  SQL: do that in the service after the rows are loaded (see `JobApplicationService.ListAsync`).
+- Work that is not a web request and has to act for one user (vault setup and erase, reminders) uses
+  `ApplicationDbContext.ForUser(...)`, which is still tenant-filtered. It is not a way around the filters.
 - Take ids from the route and always fetch through a service, never trust an id from a form without re-checking
   ownership.
 

@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Only JobTracker.Web is an application. Publishing from the IDE can then only ever mean the web app (it brings these libraries with it). -->
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="MySql.EntityFrameworkCore" />

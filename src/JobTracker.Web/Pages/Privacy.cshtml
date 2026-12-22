@@ -1,0 +1,91 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model JobTracker.Web.Pages.PrivacyModel
+@{
+    ViewData["Title"] = "Privacy";
+}
+<section class="card prose">
+    <h1>Privacy: who can see your data</h1>
+    <p>Short version: what you save in JobTracker (your applications, notes, contacts, timeline, and custom fields) is
+       encrypted before it is stored, with a key that only your password can open. <strong>I, the person who runs this site,
+       cannot read it, and I am not going to try.</strong> This page says exactly what that covers and where it stops.</p>
+
+    <h2>How it works</h2>
+    <ul>
+        <li>When you set up your vault, your browser sends your password to the server over HTTPS. The server turns it into a key
+            with Argon2id (a deliberately slow, memory-hungry function) and uses that key to lock a random data key. That data
+            key encrypts your content with AES-256-GCM, and every stored value is tied to your account and its row, so it cannot
+            be swapped or copied elsewhere without failing.</li>
+        <li>Only the locked data key and the encrypted content are stored. The unlocked key exists only in the server's memory
+            while you are signed in. It is never written to the database, a file, a log, a cookie, or a backup. When you sign
+            out, stay idle for a long time, or the server restarts, it is gone, and you enter your password again.</li>
+        <li>You also get a <strong>recovery key</strong>, shown once when you set up. It opens your data if you forget your
+            password. There is no master key, no administrator override, and no "reset it for me" button.
+            Forget the password and lose the recovery key and your data cannot be recovered by anyone, including me.</li>
+        <li>If you sign in with a passkey or a social account, you have no password to derive a key from, so you choose a separate
+            vault passphrase instead. It works the same way.</li>
+    </ul>
+
+    <h2>What is encrypted</h2>
+    <p>Company, job title, posting link, source, location, pay amounts, notes, and custom field values and names for each
+       application; every contact's name, role, email, phone, and LinkedIn link; every timeline entry's text.</p>
+
+    <h2>What is not encrypted (the server can see this)</h2>
+    <ul>
+        <li>Your account email address, and when the account was created.</li>
+        <li>Your password, only as an Argon2id hash. It cannot be turned back into your password, but a weak password can
+            still be guessed offline, which is why passwords from known breaches are refused and a long passphrase is best.</li>
+        <li>Your authenticator app's secret key (the server needs it to check your codes), your passkeys' public keys, and which
+            social sign-in providers you linked.</li>
+        <li>For each application: its status, employment type, work arrangement, the dates (applied, follow-up, created,
+            changed), and the pay period and currency. For each timeline entry: its type and when it happened.
+            So I can see <em>how many</em> applications you have and roughly when you were active, but not at which companies or for what.</li>
+        <li>The approximate size of what you saved (encryption does not hide length).</li>
+        <li>That you signed in, and when. Request logs never contain what you typed or your content.</li>
+    </ul>
+
+    <h2>Reminder emails</h2>
+    <p>If you turn on follow-up reminders (they are off until you do), the email only says that you have follow-ups
+       waiting and links to your dashboard. It never names a company, role, or contact, because the server cannot read
+       them when you are not signed in. Whether a follow-up is due is worked out from the dates above.</p>
+
+    <h2>Why you can check this yourself</h2>
+    <p>JobTracker is open source, so you do not have to take my word for any of this.
+       @if (Model.Settings.SourceCodeUrl is { Length: > 0 } link)
+       {
+           <a href="@link" rel="noopener noreferrer">Read the code.</a>
+       }
+       You can see that your content is encrypted before it is written to the database, that the key is only ever held in
+       memory, that there is no administrator view of your content, no master key, and no recovery path that skips your
+       password or recovery key, and that the plain-text fields listed above are the only ones left readable.
+       The tests that prove it, including ones that read the database directly and fail if any of your content is
+       visible there, are in the same repository.</p>
+    <p>Two honest limits. First, you are reading the published code, and you cannot see the server it runs on, so you are
+       trusting that the running copy matches it. Second, any site that handles your password while you sign in could, in
+       principle, be changed to capture it. I will not do that, and the code you can read does not, but that
+       is a promise as well as a design. If that is not enough for you, do not store anything here that you cannot afford to lose, and use the
+       "download my data" button regularly.</p>
+
+    <h2>Backups and deletion</h2>
+    <p>Deleting your account removes your data from the live database at once. Database backups are encrypted the same way (the
+       content in them is already encrypted before it reaches the database), and
+       @if (Model.Settings.BackupRetentionDays is { } days)
+       {
+           <text>are kept for <strong>@days days</strong> before they expire.</text>
+       }
+       else
+       {
+           <text>are kept for a limited time before they expire. Ask the operator how long.</text>
+       }
+    </p>
+
+    <h2>Questions</h2>
+    @if (Model.Settings.ContactEmail is { Length: > 0 } mail)
+    {
+        <p>Write to <a href="mailto:@mail">@mail</a>.</p>
+    }
+    else
+    {
+        <p>Contact the person who runs this site.</p>
+    }
+</section>

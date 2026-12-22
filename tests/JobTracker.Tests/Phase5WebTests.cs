@@ -296,6 +296,10 @@ public sealed partial class Phase5WebTests(MariaDbFixture db) : IAsyncLifetime
         var bystander = await TestUsers.CreateAsync(_factory);
         await AddApplicationAsync(user.Client, AppFields("Doomed Co"));
         await AddApplicationAsync(bystander.Client, AppFields("Survivor Co"));
+        // Company names are encrypted in the database now, so rows are counted per owner instead of by name.
+        var userId = await UserIdAsync(user.Email);
+        var bystanderId = await UserIdAsync(bystander.Email);
+        Assert.Equal(1, await CountApplicationsAsync(userId));
 
         var wrongPassword = await FormHelper.PostFormAsync(user.Client, "/Account/Manage/DeleteAccount",
             new Dictionary<string, string> { ["Input.Password"] = "not the password", ["Input.Confirmation"] = "DELETE" });
@@ -314,8 +318,8 @@ public sealed partial class Phase5WebTests(MariaDbFixture db) : IAsyncLifetime
         Assert.Equal("/Account/Deleted", PathOf(deleted));
 
         Assert.Equal(0, await CountUsersAsync(user.Email));
-        Assert.Equal(0, await CountApplicationsAsync("Doomed Co"));
-        Assert.Equal(1, await CountApplicationsAsync("Survivor Co"));
+        Assert.Equal(0, await CountApplicationsAsync(userId));
+        Assert.Equal(1, await CountApplicationsAsync(bystanderId));
         Assert.Contains(_factory.Mail.Sent, m => m.To == user.Email && m.TextBody.Contains("deleted", StringComparison.Ordinal));
 
         // The old session no longer works and the credentials no longer sign in.
@@ -348,10 +352,16 @@ public sealed partial class Phase5WebTests(MariaDbFixture db) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().Users.CountAsync(u => u.Email == email);
     }
 
-    private async Task<int> CountApplicationsAsync(string company)
+    private async Task<int> CountApplicationsAsync(string userId)
     {
         using var scope = _factory.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().JobApplications.IgnoreQueryFilters().CountAsync(a => a.Company == company);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().JobApplications.IgnoreQueryFilters().CountAsync(a => a.UserId == userId);
+    }
+
+    private async Task<string> UserIdAsync(string email)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByEmailAsync(email))!.Id;
     }
 
     [GeneratedRegex(@"/Settings/CustomFields/Edit\?id=([0-9a-fA-F-]{36})")]

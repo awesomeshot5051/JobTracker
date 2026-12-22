@@ -19,6 +19,11 @@ public partial class IndexModel(
 
     public int PasskeyCount { get; private set; }
 
+    public bool FollowUpReminders { get; private set; }
+
+    [TempData]
+    public string? StatusMessage { get; set; }
+
     public IReadOnlyList<string>? RecoveryCodes { get; private set; }
 
     public async Task<IActionResult> OnGetAsync()
@@ -66,6 +71,22 @@ public partial class IndexModel(
         return RedirectToPage("EnableAuthenticator");
     }
 
+    public async Task<IActionResult> OnPostRemindersAsync(bool enabled)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        user.FollowUpReminders = enabled;
+        await userManager.UpdateAsync(user);
+        StatusMessage = enabled
+            ? "Follow-up reminders are on. The email only says you have follow-ups waiting."
+            : "Follow-up reminders are off.";
+        return RedirectToPage();
+    }
+
     private async Task NotifyAsync(ApplicationUser user, string change)
     {
         if (user.Email is { } address && emailThrottle.TryAcquire(address))
@@ -77,6 +98,7 @@ public partial class IndexModel(
     private async Task LoadAsync(ApplicationUser user)
     {
         Email = user.Email ?? "";
+        FollowUpReminders = user.FollowUpReminders;
         RecoveryCodesLeft = await userManager.CountRecoveryCodesAsync(user);
         PasskeyCount = (await userManager.GetPasskeysAsync(user)).Count;
     }

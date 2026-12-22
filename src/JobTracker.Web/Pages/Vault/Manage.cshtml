@@ -1,0 +1,88 @@
+@page
+@model JobTracker.Web.Pages.Vault.ManageModel
+@{
+    ViewData["Title"] = "Vault";
+}
+<section class="card">
+    <h1>Your vault</h1>
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+    @if (Model.Vault is { } vault)
+    {
+        <p>Your applications, contacts, notes, timeline, and custom fields are encrypted. Only your
+           @(vault.TracksPassword ? "password" : "vault passphrase") or your recovery key can open them.
+           <a href="/Privacy">What is and is not protected</a>.</p>
+        <p class="muted">
+            Vault created @vault.CreatedAt.ToString("yyyy-MM-dd").
+            Recovery key made @vault.RecoveryKeyCreatedAt.ToString("yyyy-MM-dd").
+            @if (!vault.TracksPassword)
+            {
+                <text>Vault passphrase changed @vault.PassphraseChangedAt.ToString("yyyy-MM-dd").</text>
+            }
+        </p>
+
+        <form method="post" asp-page-handler="Lock">
+            <button type="submit" class="btn">Lock my vault now</button>
+        </form>
+        <p class="hint">Locking removes the key from the server's memory. You enter your @(vault.TracksPassword ? "password" : "vault passphrase") to open it again.</p>
+
+        <hr />
+        <h2>Recovery key</h2>
+        @if (Model.NewRecoveryKeyText is { } key)
+        {
+            <p>Save your new recovery key. <strong>The old one stops working</strong> once you confirm this one.</p>
+            <p class="recovery-key" aria-label="Your new recovery key">@key</p>
+            <form method="post" asp-page-handler="ConfirmNewKey" novalidate>
+                <div class="field">
+                    <label asp-for="Input.RecoveryKey">Type the new recovery key to confirm you saved it</label>
+                    <input asp-for="Input.RecoveryKey" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64" />
+                </div>
+                <button type="submit" class="btn btn-primary">I saved it</button>
+            </form>
+        }
+        else
+        {
+            <p>Lost your recovery key, or think someone saw it? Make a new one. Enter your @(vault.TracksPassword ? "password" : "vault passphrase") first.</p>
+            <form method="post" asp-page-handler="NewKey" novalidate>
+                <div class="field">
+                    <label asp-for="Input.Current">@(vault.TracksPassword ? "Password" : "Vault passphrase")</label>
+                    <input asp-for="Input.Current" type="password" autocomplete="current-password" required maxlength="128" />
+                </div>
+                <button type="submit" class="btn">Make a new recovery key</button>
+            </form>
+        }
+
+        <hr />
+        <h2 id="passphrase">Passphrase</h2>
+        @if (vault.TracksPassword)
+        {
+            <p>Your vault opens with your account password, so changing your password changes it. Use
+               <a href="/Account/ForgotPassword">Forgot your password</a> and keep your data with your recovery key.</p>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="Passphrase" novalidate>
+                @if (Model.CanSkipCurrentPassphrase)
+                {
+                    <p class="hint">You just opened the vault with your recovery key, so the old passphrase is not needed.</p>
+                }
+                else
+                {
+                    <div class="field">
+                        <label asp-for="Input.Current">Current vault passphrase</label>
+                        <input asp-for="Input.Current" type="password" autocomplete="current-password" required maxlength="128" />
+                    </div>
+                }
+                <div class="field">
+                    <label asp-for="Input.NewPassphrase">New vault passphrase (at least 12 characters)</label>
+                    <input asp-for="Input.NewPassphrase" type="password" autocomplete="new-password" required minlength="12" maxlength="128" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.ConfirmPassphrase">Confirm new passphrase</label>
+                    <input asp-for="Input.ConfirmPassphrase" type="password" autocomplete="new-password" required maxlength="128" />
+                </div>
+                <button type="submit" class="btn">Change passphrase</button>
+            </form>
+        }
+    }
+</section>

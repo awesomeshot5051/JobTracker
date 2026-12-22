@@ -64,12 +64,15 @@ public sealed class DashboardService(ApplicationDbContext db, ICurrentUser curre
             .Take(10)
             .ToListAsync(cancellationToken);
 
-        var recentInteractions = await db.Interactions.AsNoTracking()
+        // Load whole entities (not a projection) so company and summary are decrypted as they are read.
+        var recentInteractions = (await db.Interactions.AsNoTracking()
+            .Include(i => i.JobApplication)
             .Where(i => i.UserId == userId)
             .OrderByDescending(i => i.OccurredAt).ThenBy(i => i.Id)
             .Take(8)
+            .ToListAsync(cancellationToken))
             .Select(i => new RecentInteraction(i.JobApplicationId, i.JobApplication!.Company, i.Type, i.Summary, i.OccurredAt))
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var recentApplications = await db.JobApplications.AsNoTracking()
             .Where(a => a.UserId == userId)

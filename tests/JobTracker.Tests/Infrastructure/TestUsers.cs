@@ -8,9 +8,9 @@ public static partial class TestUsers
 {
     public const string Password = "correct horse battery staple";
 
-    public sealed record Session(HttpClient Client, string Email, string AuthenticatorKey);
+    public sealed record Session(HttpClient Client, string Email, string AuthenticatorKey, string RecoveryKey);
 
-    public static async Task<Session> CreateAsync(AppFactory factory)
+    public static async Task<Session> CreateAsync(AppFactory factory, bool setUpVault = true)
     {
         var email = $"user-{Guid.NewGuid():N}@example.test";
         var client = factory.CreateBrowser();
@@ -29,8 +29,24 @@ public static partial class TestUsers
         var enroll = await FormHelper.PostFormAsync(client, "/Account/Manage/EnableAuthenticator", new Dictionary<string, string> { ["Input.Code"] = Totp.Code(key) });
         Assert.Equal(HttpStatusCode.OK, enroll.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Account/Manage")).StatusCode);
-        return new Session(client, email, key);
+        var recoveryKey = setUpVault ? await SetUpVaultAsync(client, Password) : "";
+        return new Session(client, email, key, recoveryKey);
     }
+
+    /// <summary>The two-step vault setup a new user does after enrolling the second factor. Returns the recovery key it showed.</summary>
+    public static async Task<string> SetUpVaultAsync(HttpClient client, string password)
+    {
+        var step1 = await FormHelper.PostFormAsync(client, "/Vault/Setup", new Dictionary<string, string> { ["Input.Password"] = password });
+        Assert.Equal(HttpStatusCode.OK, step1.StatusCode);
+        var recoveryKey = RecoveryKeyRegex().Match(await step1.Content.ReadAsStringAsync()).Groups[1].Value;
+        Assert.NotEmpty(recoveryKey);
+        var step2 = await FormHelper.PostFormAsync(client, "/Vault/Setup?handler=Confirm", new Dictionary<string, string> { ["Input.RecoveryKey"] = recoveryKey }, tokenFromPath: "/Vault/Setup");
+        Assert.Equal(HttpStatusCode.Redirect, step2.StatusCode);
+        return recoveryKey;
+    }
+
+    [GeneratedRegex(@"class=""recovery-key""[^>]*>([^<]+)<")]
+    private static partial Regex RecoveryKeyRegex();
 
     [GeneratedRegex(@"Key: <code>([^<]+)</code>")]
     private static partial Regex KeyRegex();

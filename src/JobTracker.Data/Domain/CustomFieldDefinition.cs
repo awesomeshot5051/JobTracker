@@ -14,7 +14,7 @@ public enum CustomFieldType
 /// Definitions live in a shared table scoped by <see cref="ITenantOwned.UserId"/>. The values live in
 /// <see cref="JobApplication.CustomFieldsJson"/>, keyed by this definition's id.
 /// </summary>
-public class CustomFieldDefinition : ITenantOwned
+public class CustomFieldDefinition : IEncryptedEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 

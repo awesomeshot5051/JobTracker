@@ -4,7 +4,9 @@ using JobTracker.Application.Dashboard;
 using JobTracker.Application.DataExport;
 using JobTracker.Application.Email;
 using JobTracker.Application.Options;
+using JobTracker.Application.Reminders;
 using JobTracker.Application.Security;
+using JobTracker.Application.Vault;
 using JobTracker.Data;
 using JobTracker.Data.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -48,7 +50,13 @@ public static class ApplicationServiceCollectionExtensions
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager()
+            .AddPasswordValidator<BreachedPasswordValidator>()
             .AddDefaultTokenProviders();
+
+        // Passwords are stored as Argon2id. Hashes from the older default hasher still verify and are upgraded at the next sign in.
+        // Registered after AddIdentityCore so it replaces the default.
+        services.AddScoped<IPasswordHasher<ApplicationUser>, Argon2idPasswordHasher>();
+        services.AddJobTrackerPasswordSecurity();
 
         // A passkey must be user-verified (biometric or PIN), which is what lets one count as a second factor.
         // ServerDomain defaults to the request host. Set Authentication:PasskeyServerDomain if the app sits
@@ -137,10 +145,38 @@ public static class ApplicationServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Argon2id settings and the breached-password check (safe to call more than once).</summary>
+    public static IServiceCollection AddJobTrackerPasswordSecurity(this IServiceCollection services)
+    {
+        services.AddOptions<Argon2Options>()
+            .BindConfiguration(Argon2Options.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddOptions<PasswordSecurityOptions>().BindConfiguration(PasswordSecurityOptions.SectionName);
+        services.AddOptions<PrivacyOptions>().BindConfiguration(PrivacyOptions.SectionName);
+        services.AddHttpClient<IBreachedPasswordChecker, PwnedPasswordsChecker>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.pwnedpasswords.com/");
+            client.Timeout = TimeSpan.FromSeconds(4);
+            // A generic name only: nothing about the user, the site, or the deployment is sent.
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("JobTracker-PasswordCheck");
+        });
+        return services;
+    }
+
     /// <summary>The tracker's own services. They all act for the signed-in user supplied by <see cref="ICurrentUser"/>.</summary>
     public static IServiceCollection AddJobTrackerApplications(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddJobTrackerPasswordSecurity();
+        services.AddOptions<VaultOptions>()
+            .BindConfiguration(VaultOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<VaultSessionStore>();
+        services.AddScoped<VaultService>();
+        services.AddOptions<ReminderOptions>().BindConfiguration(ReminderOptions.SectionName).ValidateDataAnnotations();
+        services.AddScoped<FollowUpReminders>();
         services.AddScoped<JobApplicationService>();
         services.AddScoped<ContactService>();
         services.AddScoped<InteractionService>();

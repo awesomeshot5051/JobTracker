@@ -1,0 +1,30 @@
+@page
+@model JobTracker.Web.Pages.Vault.ResetModel
+@{
+    ViewData["Title"] = "Erase and start over";
+}
+<section class="card card-narrow">
+    <h1>Erase and start over</h1>
+    <p><strong>This permanently erases all of your saved applications, contacts, timeline entries, and custom fields.</strong>
+       Your account stays, and you set up a new vault afterwards.</p>
+    <p>It cannot be undone, and nobody can undo it for you: the key that opened your data is gone once you do this.
+       <a href="/Vault/Unlock">Try your recovery key first</a>.</p>
+    <div asp-validation-summary="ModelOnly" class="field-error" role="alert"></div>
+    <form method="post" novalidate>
+        @if (Model.HasPassword)
+        {
+            <div class="field">
+                <label asp-for="Input.Password">Your account password</label>
+                <input asp-for="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
+            </div>
+        }
+        <div class="field">
+            <label asp-for="Input.Confirmation">Type ERASE MY DATA to confirm</label>
+            <input asp-for="Input.Confirmation" autocomplete="off" required maxlength="40" />
+        </div>
+        <div class="actions actions-start">
+            <button type="submit" class="btn btn-primary">Erase everything</button>
+            <a class="btn" href="/Vault/Unlock">Cancel</a>
+        </div>
+    </form>
+</section>

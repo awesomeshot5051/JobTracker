@@ -12,6 +12,7 @@ namespace JobTracker.Web.Pages.Account;
 public partial class LoginModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,
+    JobTracker.Web.Infrastructure.VaultSignIn vaultSignIn,
     ILogger<LoginModel> logger) : PageModel
 {
     // One message for every failure (unknown email, wrong password, unconfirmed email, lockout)
@@ -43,6 +44,13 @@ public partial class LoginModel(
         if (user is not null)
         {
             var result = await signInManager.PasswordSignInAsync(user, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+            if (result.Succeeded || result.RequiresTwoFactor)
+            {
+                // The password is right, so it can open the vault now (it is not available at the second-factor step). The
+                // key is held in server memory and is only used once the second factor is complete.
+                await vaultSignIn.UnlockWithPasswordAsync(user.Id, Input.Password);
+            }
+
             if (result.Succeeded)
             {
                 LogSignedIn(logger, user.Id);

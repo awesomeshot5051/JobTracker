@@ -1,6 +1,6 @@
 namespace JobTracker.Data.Domain;
 
-public class Contact : ITenantOwned
+public class Contact : IEncryptedEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 

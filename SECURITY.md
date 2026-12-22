@@ -24,7 +24,7 @@ findings about third-party services (Resend, Google, and so on).
 
 ## Supported versions
 
-Only the latest release and the main branch receive fixes.
+Only the latest release and the master branch receive fixes.
 
 ## How the project protects itself
 
