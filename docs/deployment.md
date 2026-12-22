@@ -69,11 +69,17 @@ server in this option.
    (see below) next to the app and a re-upload must not remove them.
 3. The server needs the .NET 10 ASP.NET Core runtime. Start it with `dotnet JobTracker.Web.dll` from that folder, under a
    service manager so it restarts (and remember that every restart locks all vaults until each user signs in again).
-4. Settings live on the server, never in the upload: environment variables, or an `appsettings.Production.json` next to the
-   app (git-ignored here). At minimum `ConnectionStrings__Runtime`, `Email__FromAddress`, `Resend__ApiKey`,
-   `DataProtection__KeysPath` (a persistent private folder, outside the app folder so an upload never touches it), and
-   `ASPNETCORE_URLS` for the port. See the README table for the rest, including `Reminders__SiteUrl` and the `Privacy__*` facts.
-5. Apply database changes from your workstation with `scripts/apply-migrations.sh --host ... --user jobtracker_migrate
+4. Settings live on the server, never in the upload. `dotnet user-secrets` (your connection string and email settings on your
+   own machine) is read **only in the Development environment**, so on the server those values go in an environment file that
+   systemd loads: copy [`deploy/jobtracker.env.example`](../deploy/jobtracker.env.example) to `/etc/jobtracker/jobtracker.env`
+   (root-only, mode 600: systemd reads it before dropping privileges) and fill it in. Production will not start without
+   `ConnectionStrings__Runtime`, `Email__FromAddress`, `Resend__ApiKey` and `DataProtection__KeysPath` (a persistent private
+   folder outside the app folder, so an upload never touches it). It also needs `ASPNETCORE_URLS`, and you should set
+   `AllowedHosts`, `Reminders__SiteUrl` and the `Privacy__*` facts. The README table lists everything else.
+5. Run it as a service: [`deploy/jobtracker.service.example`](../deploy/jobtracker.service.example) goes in
+   `/etc/systemd/system/jobtracker.service`, with `EnvironmentFile=/etc/jobtracker/jobtracker.env` and `StateDirectory=jobtracker`.
+   After uploading a new version run `sudo systemctl restart jobtracker`.
+6. Apply database changes from your workstation with `scripts/apply-migrations.sh --host ... --user jobtracker_migrate
    --database jobtracker` before starting a new version (see "Safe migrations"). The app never changes the schema itself.
 
 ## Safe migrations

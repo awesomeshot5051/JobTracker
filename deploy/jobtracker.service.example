@@ -1,0 +1,46 @@
+# /etc/systemd/system/jobtracker.service
+#
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now jobtracker
+#   journalctl -u jobtracker -f
+#
+# After uploading a new version: sudo systemctl restart jobtracker
+# (a restart locks every user's vault until they sign in again, so pick a quiet moment).
+
+[Unit]
+Description=JobTracker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# The folder the publish output is uploaded to. Check the dotnet path with: command -v dotnet
+WorkingDirectory=/home/awesomeshot5051/jobtracker
+ExecStart=/usr/bin/dotnet /home/awesomeshot5051/jobtracker/JobTracker.Web.dll
+EnvironmentFile=/etc/jobtracker/jobtracker.env
+
+# Run as a user that can read the app folder. It does not need to own it, and should not be able to change it.
+User=awesomeshot5051
+Group=awesomeshot5051
+
+Restart=always
+RestartSec=5
+# ASP.NET Core shuts down cleanly on SIGINT.
+KillSignal=SIGINT
+TimeoutStopSec=30
+SyslogIdentifier=jobtracker
+
+# Creates /var/lib/jobtracker (the Data Protection keys) owned by the service user, private to it.
+StateDirectory=jobtracker
+StateDirectoryMode=0700
+
+# Hardening. The app only needs to read its folder and write its state directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
